@@ -17,6 +17,11 @@ or the home LAN.
 No VMnet10 address has a gateway or a DNS server. Host names are set in the runbook of each VM
 (victim: 03, Elastic: 05, Splunk: 07, Wazuh: 08, Kali: 10).
 
+This runbook covers the four VMs that existed before the project: the victim, Wazuh, Splunk and
+Kali (amendment A18). The Elastic VM is a clone made for the project; its VMnet10 NIC and static
+address 10.10.56.40 are configured in runbook [05](05-elastic-vm.md), step 1c, which also runs
+the ping-matrix rows for 10.10.56.40. Until then the matrix below shows no reply from .40.
+
 ## 1. Create VMnet10 (host)
 
 In VMware Workstation: Edit -> Virtual Network Editor -> Change Settings (needs administrator
@@ -58,9 +63,20 @@ Set-NetConnectionProfile -InterfaceAlias "VMware Network Adapter VMnet10" -Netwo
 If Windows lists no connection profile for the adapter, report it (an adapter without a profile
 is not classified at all).
 
-## 3. Two NICs on every VM (host, VM powered off)
+## 3. Neutral VMware names, then two NICs on each existing VM (host, VM powered off)
 
-For each lab VM (victim, Wazuh, Splunk, Elastic, Kali), in VM -> Settings:
+Rename the VMware display name of all five VMs to `win10-victim`, `wazuh`, `splunk`, `elastic` and
+`kali` (amendment A15): right-click the VM in the library -> Settings -> Options -> General ->
+Virtual machine name. No earlier course name may appear in a window you later crop a screenshot
+from. Write each old display name into `.local/denylist.txt` on the host (never in the repository
+or in chat). The hostnames inside the VMs are renamed in their own runbooks: Splunk `splunk-server`
+to `splunk` (07, section 2), Elastic `elastic-siem` to `elastic` (05, step 1b), victim (03, A2),
+Kali (10, section 1), Wazuh (08).
+
+VERIFY: the place of "Virtual machine name" against the VMware Workstation Pro documentation for
+your Workstation version.
+
+For each of the four existing VMs (victim, Wazuh, Splunk, Kali), in VM -> Settings:
 
 - Network Adapter (the first one): Custom: `VMnet10`; "Connect at power on" on.
 - Network Adapter 2 (Add -> Network Adapter if it does not exist): NAT; "Connected" off and
@@ -94,20 +110,24 @@ Set-NetIPInterface -InterfaceAlias "Ethernet0" -Dhcp Disabled
 
 No `-DefaultGateway`: VMnet10 has none.
 
-### Elastic VM and Splunk VM (Ubuntu)
+### Splunk VM (Ubuntu), and the same recipe for the Elastic VM
+
+The Splunk VM runs Ubuntu Server 24.04.4. The Elastic VM follows this recipe too, but in runbook
+05, step 1c, after its clone has been verified.
 
 Find the interface names and MACs:
 
-Runs on: Elastic VM, Splunk VM
+Runs on: Splunk VM, Elastic VM
 ```bash
 ip -br link
 ```
 
 Create `/etc/netplan/60-vmnet10.yaml` with the VMnet10 interface static and the NAT interface on
 DHCP but optional (the example assumes `ens33` is VMnet10 and `ens34` is NAT; use the names from
-`ip -br link`). Use `10.10.56.40/24` on the Elastic VM and `10.10.56.30/24` on the Splunk VM:
+`ip -br link`). Use `10.10.56.30/24` on the Splunk VM and `10.10.56.40/24` on the Elastic VM
+(the example shows the Elastic VM):
 
-Runs on: Elastic VM (file /etc/netplan/60-vmnet10.yaml)
+Runs on: Splunk VM, Elastic VM (file /etc/netplan/60-vmnet10.yaml)
 ```yaml
 network:
   version: 2
@@ -132,8 +152,7 @@ sudo netplan apply
 ip -br addr
 ```
 
-VERIFY: compare with the netplan documentation for your Ubuntu release. If the Splunk VM is not
-Ubuntu, report its distribution before changing its network.
+VERIFY: compare with the netplan documentation for your Ubuntu release (24.04 for both VMs).
 
 ### Wazuh VM (OVA) and Kali (NetworkManager)
 
@@ -203,6 +222,7 @@ Expected:
 | 10.10.56.10 (victim) | no reply: the victim's Public profile blocks inbound ping (A1 opens only TCP 445 from Kali) |
 | Linux VMs that are powered on | reply |
 | VMs that are powered off | no reply |
+| 10.10.56.40 (Elastic) before runbook 05, step 1c | no reply: its VMnet10 NIC is not configured yet; the ping rows for .40 are run there |
 
 Report any other result. "No reply" from the victim is expected and is not fixed with another
 firewall rule: the victim baseline adds exactly one inbound rule (A1).

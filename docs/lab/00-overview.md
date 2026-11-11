@@ -16,10 +16,11 @@ names where it runs: `host` (the Windows 11 laptop with VMware Workstation), `vi
 - Secrets are never written here. Templates use the placeholder `CHANGE_ME`; real values live in
   the VM's local `.env` or in your password manager. Vendor default credentials are not written
   either; the runbooks say "the documented default credentials".
-- No file leaves the victim directly (PLAN.md A5): no shared folders, no drag-and-drop, no SMB
-  share and no SSH server on the victim. Victim telemetry reaches the host only through SIEM
-  exports. Text such as a script travels host -> victim by pasting it into Notepad inside the
-  victim, never the other way.
+- No file leaves the victim directly (PLAN.md A5, A17): no shared folders, no drag-and-drop, no
+  SMB share and no SSH server on the victim, which is only ever an SSH client. Victim telemetry
+  reaches the host only through SIEM exports. The few files that must cross (scripts, agent
+  configurations, the lab CA, `showdetails.txt`) travel through the SIEM VM that is powered on, in
+  a per-transfer `~/xfer/` folder that is deleted afterwards (runbook 03, section B2).
 - Every SIEM UI is set to UTC (PLAN.md A10), and every time in `run.yaml` is UTC with `Z`.
 
 ## Topology
@@ -29,9 +30,13 @@ names where it runs: `host` (the Windows 11 laptop with VMware Workstation), `vi
 | host adapter | - | 10.10.56.1 | - | - | Public firewall profile; browser and `scp` |
 | Windows 10 victim | `win10-victim` | 10.10.56.10 | 4 GB | 2 | Sysmon, three agents, one running at a time |
 | Wazuh (OVA) | `wazuh` | 10.10.56.20 | 8 GB | 4 | manager, indexer, dashboard |
-| Splunk | `splunk` | 10.10.56.30 | 8 GB | 4 | existing VM, renamed (runbook 07) |
-| Elastic | `elastic` | 10.10.56.40 | 8 GB | 4 | new Ubuntu VM, Elasticsearch and Kibana in Docker |
+| Splunk | `splunk` | 10.10.56.30 | 8 GB | 4 | existing Ubuntu Server 24.04.4 VM, renamed; Splunk Enterprise is installed by runbook 07 |
+| Elastic | `elastic` | 10.10.56.40 | 8 GB | 4 | full clone of the Splunk VM's base OS (runbook 05 verifies it); Elasticsearch and Kibana in Docker |
 | Kali | `kali` | 10.10.56.50 | 2 GB | 2 | powered on only for T1110.001 |
+
+The VMware display names of the five VMs are the same neutral names as the hostnames (amendment
+A15). The lab Linux user on the Splunk and Elastic VMs is `hasker`. The VMware NAT network
+(192.168.35.0/24) is used only in update windows; it is not the home LAN.
 
 Network: VMnet10 is a custom host-only network, 10.10.56.0/24, VMware DHCP off, with the host
 adapter on. Every VM has NIC 1 on VMnet10 with a static address (always connected) and NIC 2 on
@@ -42,20 +47,25 @@ VMware NAT, disconnected except during an update window. One scenario is the vic
 
 Do the runbooks in this order. Each one says which snapshot to take at its end.
 
-1. [01 Network](01-network.md): VMnet10, the second NIC on every VM, static addresses, checks.
+1. [01 Network](01-network.md): VMware display names, VMnet10, the second NIC and static
+   addresses on the four existing VMs (the Elastic VM's NIC is done in 05), checks.
 2. [02 Snapshots](02-snapshots.md): snapshot names and the revert rules used by every runbook.
-3. [03 Victim baseline](03-victim-baseline.md): rename, lab accounts, audit policy, PowerShell
-   logging, the SMB firewall rule, account lockout; snapshot `S00-clean-os`.
+3. [03 Victim baseline](03-victim-baseline.md): rename, lab accounts, updates, RAM, UTC, then
+   (part B) the OpenSSH client check and file transfers, audit policy, PowerShell logging, the SMB
+   firewall rule, account lockout; snapshot `S00-clean-os` ends part A.
 4. [04 Sysmon](04-sysmon.md): Sysmon with the pinned sysmon-modular configuration.
-5. [05 Elastic VM](05-elastic-vm.md): Ubuntu, Docker Engine, Elasticsearch and Kibana with TLS.
-6. [07 Splunk](07-splunk.md): rename, clean up, index `soclab`, receiving, add-ons, licence.
+5. [05 Elastic VM](05-elastic-vm.md): verify the clone, hostname, VMnet10 NIC, disk, Docker
+   Engine, Elasticsearch and Kibana with TLS.
+6. [07 Splunk](07-splunk.md): install Splunk Enterprise (trial licence), names, index `soclab`,
+   receiving, add-ons, licence record.
 7. [08 Wazuh](08-wazuh.md): new passwords, UTC, `logall_json`, where custom rules go.
 8. [06 Agents](06-agents.md): Wazuh agent, Splunk Universal Forwarder and Elastic Agent on the
    victim, all set to Manual; snapshot `S10-telemetry`. (Done after 07 and 08 because each agent
    needs its SIEM to be ready.)
 9. [09 Atomic Red Team](09-atomic.md): Invoke-AtomicRedTeam and pinned atomics, Defender lab
    mode, NAT off; snapshot `S20-atomic-ready`.
-10. [10 Kali](10-kali.md): RAM, netexec, the word list; snapshot `K10-ready`.
+10. [10 Kali](10-kali.md): RAM, netexec, the word list, installer ISOs disconnected on every VM;
+    snapshot `K10-ready`.
 11. [11 Run and export](11-run-and-export.md): the per-run checklist, exports, screenshots,
     `run.yaml`, and the Phase 2 field check.
 

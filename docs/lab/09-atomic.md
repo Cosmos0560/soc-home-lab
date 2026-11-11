@@ -7,6 +7,11 @@ inside the victim. Claude never runs them, on the host or anywhere else.
 
 Script: [lab/victim/defender-lab-mode.ps1](../../lab/victim/defender-lab-mode.ps1).
 
+The order matters (amendment A18). Defender quarantines parts of the atomics folder if it is
+downloaded while Defender is still scanning it, so: Tamper Protection off, then the path exclusion
+for `C:\AtomicRedTeam`, then the NAT window with the downloads, then NAT disconnected, and only
+then real-time protection off.
+
 Before you start: revert the victim to `S10-telemetry` (runbook [02](02-snapshots.md)), boot it,
 and check that all three agent services are stopped (runbook 06, section 4).
 
@@ -16,9 +21,34 @@ In the host browser, open https://github.com/redcanaryco/atomic-red-team and not
 40-character hash of the newest commit on the default branch. That commit is the pin; paste it in
 chat (it goes into `versions.md` and, in Phase 3, into `mapping/mapping.yaml`).
 
-## 2. Install the modules (victim, NAT window)
+## 2. Tamper Protection off (Windows Security, GUI only)
 
-Connect Network Adapter 2 (NAT), then:
+Windows Security -> Virus & threat protection -> Virus & threat protection settings -> Manage
+settings -> Tamper Protection -> Off. It cannot be turned off from PowerShell (risk R9).
+
+VERIFY: the menu path against Microsoft's "Protect security settings with tamper protection" page.
+
+## 3. Path exclusion for `C:\AtomicRedTeam` (before any download)
+
+Real-time protection stays on for now; only the atomics folder is excluded. The folder is created
+first so that the zip file and the unpacked files below all live inside the excluded path.
+
+Runs on: victim (elevated PowerShell)
+```powershell
+New-Item -ItemType Directory -Force C:\AtomicRedTeam | Out-Null
+Add-MpPreference -ExclusionPath "C:\AtomicRedTeam"
+(Get-MpPreference).ExclusionPath
+```
+
+Expected: the list contains `C:\AtomicRedTeam`. The lab-mode script of step 7 adds the same
+exclusion again, which is harmless.
+
+VERIFY: `Add-MpPreference -ExclusionPath` and the `ExclusionPath` property against Microsoft's
+Defender PowerShell module reference.
+
+## 4. NAT window: modules and atomics
+
+Connect Network Adapter 2 (NAT), then install the modules:
 
 Runs on: victim (elevated PowerShell)
 ```powershell
@@ -30,32 +60,30 @@ Accept the NuGet provider prompt and the untrusted-repository prompt for PSGalle
 appear. VERIFY: module names and the install command against the Invoke-AtomicRedTeam wiki page
 "Installing Invoke-AtomicRedTeam".
 
-## 3. Download the atomics at the pinned commit (victim, NAT window)
-
-With `<commit>` replaced by the hash from step 1:
+Download the atomics at the pinned commit, with `<commit>` replaced by the hash from step 1. The
+zip file is saved and unpacked inside `C:\AtomicRedTeam`, which is excluded:
 
 Runs on: victim (elevated PowerShell)
 ```powershell
 $commit = "<commit>"
-New-Item -ItemType Directory -Force C:\AtomicRedTeam | Out-Null
-Set-Location C:\soclab
-Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/redcanaryco/atomic-red-team/archive/$commit.zip" -OutFile "atomic-red-team-$commit.zip"
-Expand-Archive -Path "atomic-red-team-$commit.zip" -DestinationPath C:\soclab\art -Force
-Move-Item -Path "C:\soclab\art\atomic-red-team-$commit\atomics" -Destination C:\AtomicRedTeam\atomics
-Remove-Item -Recurse -Force C:\soclab\art, "C:\soclab\atomic-red-team-$commit.zip"
+$work = "C:\AtomicRedTeam\download"
+New-Item -ItemType Directory -Force $work | Out-Null
+Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/redcanaryco/atomic-red-team/archive/$commit.zip" -OutFile "$work\atomic-red-team-$commit.zip"
+Expand-Archive -Path "$work\atomic-red-team-$commit.zip" -DestinationPath "$work\art" -Force
+Move-Item -Path "$work\art\atomic-red-team-$commit\atomics" -Destination C:\AtomicRedTeam\atomics
+Remove-Item -Recurse -Force $work
 Get-ChildItem C:\AtomicRedTeam\atomics -Directory | Measure-Object
 ```
 
-Expected: several hundred technique folders. Defender is still fully on at this point (PLAN.md
-D16 turns lab mode on only after NAT is disconnected). If Defender quarantines files under
-`C:\AtomicRedTeam` during the download or extraction (Windows Security -> Protection history),
-stop and report which technique folders were affected: the order of steps may then need to
-change, which would be a recorded deviation.
+Expected: several hundred technique folders. If Defender still quarantines files under
+`C:\AtomicRedTeam` (Windows Security -> Protection history), stop and report which technique
+folders were affected and whether step 3's exclusion listed the path: the order of steps may then
+need another change, which would be a recorded deviation.
 
 VERIFY: the archive URL form for a commit (`/archive/<commit>.zip`) and the top-level folder name
 inside the zip.
 
-## 4. Load the module and set the atomics path
+Load the module and set the atomics path (still in the NAT window):
 
 Runs on: victim (elevated PowerShell)
 ```powershell
@@ -66,10 +94,10 @@ Get-Command Invoke-AtomicTest | Format-Table Name, Version, Source
 
 Phase 3 continues here: the procedures then add `Invoke-AtomicTest <technique> -ShowDetailsBrief`
 for the six victim techniques and `-GetPrereqs` for the chosen test GUIDs, still in the NAT
-window. Open point for Phase 3: amendment A5 says no file leaves the victim, while PLAN.md Phase 3
-asks for the `-ShowDetailsBrief` output in `inbox/atomics/showdetails.txt`. How that output
-reaches the host (for example: read on the victim's screen, or read the same YAML files at the
-pinned commit in the host browser) is decided with the owner at the start of Phase 3.
+window. The `-ShowDetailsBrief` output is saved on the victim as `C:\soclab\showdetails.txt` and
+reaches the host as `inbox/atomics/showdetails.txt` through the SIEM-VM route of runbook 03,
+section B2, in the victim -> host direction (amendment A17); the transfer folder is deleted
+afterwards.
 
 ## 5. Disconnect NAT
 
@@ -82,19 +110,15 @@ Get-NetRoute -DestinationPrefix "0.0.0.0/0" -ErrorAction SilentlyContinue
 
 Expected: no output.
 
-## 6. Tamper Protection off (Windows Security, GUI only)
+## 6. Bring the lab-mode script into the victim
 
-Windows Security -> Virus & threat protection -> Virus & threat protection settings -> Manage
-settings -> Tamper Protection -> Off. It cannot be turned off from PowerShell (risk R9).
-
-VERIFY: the menu path against Microsoft's "Protect security settings with tamper protection" page.
+Transfer [lab/victim/defender-lab-mode.ps1](../../lab/victim/defender-lab-mode.ps1) to
+`C:\soclab\defender-lab-mode.ps1` with the host -> victim route of runbook 03, section B2 (host
+`scp` to the SIEM VM, victim `scp` from it, compare the SHA-256 hashes, delete `~/xfer/`). The
+script refuses to run outside `win10-victim`, while a default route exists, or while Tamper
+Protection is on.
 
 ## 7. Defender lab mode
-
-Paste [lab/victim/defender-lab-mode.ps1](../../lab/victim/defender-lab-mode.ps1) into Notepad in
-the victim and save it as `C:\soclab\defender-lab-mode.ps1` (host -> victim by copy and paste).
-The script refuses to run outside `win10-victim`, while a default route exists, or while Tamper
-Protection is on.
 
 Runs on: victim (elevated PowerShell)
 ```powershell
@@ -131,6 +155,7 @@ versions, and the snapshot date.
 
 - Invoke-AtomicRedTeam wiki (install, `Invoke-AtomicTest`, execution logs): https://github.com/redcanaryco/invoke-atomicredteam/wiki
 - Atomic Red Team atomics: https://github.com/redcanaryco/atomic-red-team
-- Defender PowerShell module (`Set-MpPreference`, `Get-MpComputerStatus`): https://learn.microsoft.com/powershell/module/defender/
+- Defender PowerShell module (`Set-MpPreference`, `Add-MpPreference`, `Get-MpComputerStatus`): https://learn.microsoft.com/powershell/module/defender/
 - Tamper protection: https://learn.microsoft.com/defender-endpoint/prevent-changes-to-security-settings-with-tamper-protection
+- Defender exclusions: https://learn.microsoft.com/defender-endpoint/configure-exclusions-microsoft-defender-antivirus
 - PowerShell Gallery: https://www.powershellgallery.com/packages/invoke-atomicredteam

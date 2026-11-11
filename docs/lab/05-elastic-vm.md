@@ -1,36 +1,138 @@
 # 05 Elastic VM
 
-A new Ubuntu Server VM runs Elasticsearch and Kibana as a single node in Docker, with security
+An Ubuntu Server VM runs Elasticsearch and Kibana as a single node in Docker, with security
 and TLS on, ports bound only to the VMnet10 address, and secrets only in a VM-local `.env`
 (PLAN.md D14). Docker Desktop on the host is never used: Docker Engine runs inside this VM.
+
+The VM already exists (amendment A14): a VMware full clone of the Splunk VM's base operating
+system, hostname `elastic-siem`, 8 GB RAM, LVM of about 78 GB, lab user `hasker`; the owner
+regenerated its machine-id and SSH host keys. This runbook verifies the clone instead of creating
+a VM. Its VMware display name is renamed to `elastic` in runbook [01](01-network.md), section 3.
 
 Templates: [lab/elastic/docker-compose.yml](../../lab/elastic/docker-compose.yml) and
 [lab/elastic/.env.example](../../lab/elastic/.env.example).
 
-## 1. Create the VM (host)
+## 1. Verify the clone, name it, network it, size the disk
 
-- Ubuntu Server 24.04 LTS ISO from https://ubuntu.com/download/server; check its sha256 against
-  the `SHA256SUMS` file on the same page.
-- New VM: 8 GB RAM, 4 vCPU, 80 GB disk. NIC 1 on VMnet10, NIC 2 on NAT, connected for the
-  installation (runbook [01](01-network.md)).
-- Installer: hostname `elastic`; user name `labadmin` (not your own name); install OpenSSH server
-  (so the host can `scp` templates in and exports out); no extra snaps.
+### 1a. The clone really is a different machine (amendment A14)
 
-After the first boot, set the static address 10.10.56.40 as in runbook 01, section 4, and set
-the time zone to UTC, so logs and `date` read like the SIEM:
+A full clone starts as a copy of the Splunk VM's base system, so the identifiers that must be
+unique are checked. Print the same values on both VMs and compare them by eye (paste nothing in
+chat except "equal" or "differ"):
+
+Runs on: Splunk VM, Elastic VM
+```bash
+cut -c1-8 /etc/machine-id
+sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+ip -br link
+```
+
+Expected: the first eight characters of the machine-id differ; the SSH host key fingerprints
+differ; the MAC address of the VMnet10 interface differs between the two VMs (and between the
+VMnet10 and NAT interfaces of each). Never write a MAC address or machine-id into the repository.
+If any pair is equal, stop and report it: the clone is not yet independent.
+
+`/etc/hosts` must not carry the old hostname of the Splunk VM or the pre-rename name of this VM:
+
+Runs on: Elastic VM
+```bash
+cat /etc/hosts
+grep -nE "splunk|elastic-siem" /etc/hosts
+```
+
+Expected: the `grep` prints nothing once the rename of step 1b is done.
+
+### 1b. Hostname `elastic` (amendment A15)
+
+Runs on: Elastic VM
+```bash
+hostnamectl
+sudo hostnamectl set-hostname elastic
+grep -n "127.0.1.1" /etc/hosts
+```
+
+If `/etc/hosts` still maps `127.0.1.1` to `elastic-siem` (or to the Splunk VM's name), change that
+name to `elastic` with `sudo nano /etc/hosts`, then run `hostnamectl` and the `grep -nE` of step
+1a again.
+
+VERIFY: `hostnamectl set-hostname` and the `/etc/hosts` convention against the Ubuntu Server
+documentation for 24.04 (the 127.0.1.1 line is Ubuntu's convention, not a standard).
+
+### 1c. VMnet10 NIC and the static address 10.10.56.40 (amendment A18)
+
+The Elastic VM is not covered by runbook 01 (that runbook handles the four VMs that existed before
+the project). In VM -> Settings: Network Adapter (the first one) Custom `VMnet10`, "Connect at
+power on" on; Network Adapter 2 NAT, "Connected" and "Connect at power on" off (add the adapter if
+the clone has only one). Boot the VM, then configure the static address as in runbook 01, section
+4 ("Elastic VM and Splunk VM"), with `10.10.56.40/24`: find the interface names with `ip -br
+link`, write `/etc/netplan/60-vmnet10.yaml`, remove the VMnet10 interface from any other netplan
+file, then `sudo chmod 600`, `sudo netplan try`, `sudo netplan apply`.
+
+Then run the ping matrix of runbook 01, section 5, again, so the rows for 10.10.56.40 exist (the
+victim, Splunk, Wazuh and Kali rows, when powered on, must now answer or not exactly as the table
+there says):
+
+Runs on: Elastic VM
+```bash
+ip -br addr
+ip route
+for ip in 10.10.56.1 10.10.56.10 10.10.56.20 10.10.56.30 10.10.56.50; do ping -c 1 -W 2 "$ip" > /dev/null && echo "$ip up" || echo "$ip no reply"; done
+```
+
+Expected: `10.10.56.40/24` on the VMnet10 interface; `ip route` shows only `10.10.56.0/24` while NAT
+is disconnected; replies only from Linux VMs that are powered on.
+
+Set the time zone to UTC, so logs and `date` read like the SIEM, and enable "Synchronize guest
+time with host" for this VM (VM -> Settings -> Options -> VMware Tools):
 
 Runs on: Elastic VM
 ```bash
 sudo timedatectl set-timezone UTC
 timedatectl
+systemctl status open-vm-tools --no-pager
 ```
 
-Enable "Synchronize guest time with host" for this VM (VM -> Settings -> Options -> VMware Tools)
-and check that `open-vm-tools` is installed:
+### 1d. Disk: use the whole volume group for the root volume (amendment A14)
+
+The disk target is about 80 GB, all of it allocated to the root logical volume. Ubuntu's installer
+often leaves part of the volume group unallocated, so check:
 
 Runs on: Elastic VM
 ```bash
-systemctl status open-vm-tools --no-pager
+df -h /
+sudo vgs
+sudo lvs
+```
+
+If `vgs` shows free space (`VFree` above zero), extend the root logical volume and its filesystem
+in one step. The path comes from `lvs` (the example is the installer's usual name):
+
+Runs on: Elastic VM
+```bash
+sudo lvextend -r -l +100%FREE /dev/mapper/ubuntu--vg-ubuntu--lv
+df -h /
+sudo vgs
+```
+
+Expected: `df -h /` shows about 78 GB, `VFree` is `0`. Paste the before and after `df -h /` size
+lines in chat.
+
+VERIFY: the logical volume path (`lvs` prints the real name), and `lvextend -r -l +100%FREE`
+(which resizes the filesystem as well) against the Ubuntu Server documentation "Logical Volume
+Manager" and the `lvextend` manual page.
+
+### 1e. SSH from the host and the victim
+
+The host copies templates in and exports out with `scp` as `hasker`, and the victim later fetches
+files from this VM (runbook 03, section B2). Check the SSH server, and if `ufw` is active allow
+SSH from the host and the victim only:
+
+Runs on: Elastic VM
+```bash
+systemctl is-active ssh
+sudo ufw status
+sudo ufw allow from 10.10.56.1 to any port 22 proto tcp
+sudo ufw allow from 10.10.56.10 to any port 22 proto tcp
 ```
 
 ## 2. Docker Engine from Docker's apt repository (NAT window)
@@ -72,7 +174,7 @@ From the repository folder on the host (VMnet10 only, outbound from the host):
 
 Runs on: host (PowerShell, in the repository folder)
 ```powershell
-scp lab/elastic/docker-compose.yml lab/elastic/.env.example labadmin@10.10.56.40:
+scp lab/elastic/docker-compose.yml lab/elastic/.env.example hasker@10.10.56.40:
 ```
 
 ## 5. Fill `.env` (VM only)
@@ -160,7 +262,7 @@ openssl x509 -in lab-ca.crt -noout -fingerprint -sha256 -subject
 
 Runs on: host (PowerShell, in a folder outside the repository)
 ```powershell
-scp labadmin@10.10.56.40:elastic/lab-ca.crt .
+scp hasker@10.10.56.40:elastic/lab-ca.crt .
 ```
 
 Open `https://10.10.56.40:5601` in the host browser. The browser warns because it does not know

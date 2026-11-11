@@ -6,8 +6,11 @@ export recipe for each SIEM, screenshots, the `inbox/` layout and `run.yaml` (te
 
 Two rules hold for every run:
 
-- No file leaves the victim directly (amendment A5). Evidence comes from the SIEM: exported in the
-  host browser, or with `scp` from the SIEM VM to the host. You write `run.yaml` on the host.
+- No file leaves the victim directly (amendments A5, A17). Evidence comes from the SIEM: exported
+  in the host browser, or with `scp` from the SIEM VM to the host. You write `run.yaml` on the
+  host. The victim runs no server; the few files that must cross (such as `showdetails.txt` in
+  Phase 3) go through the SIEM VM's `~/xfer/` folder as in runbook
+  [03](03-victim-baseline.md), section B2, and that folder is deleted afterwards.
 - Export before revert: a SIEM VM is reverted only after its evidence is in `inbox/`.
 
 ## 1. Before each SIEM batch: time (amendment A10, D26)
@@ -133,8 +136,8 @@ against the Elastic Security "Alerts" documentation for your STACK_VERSION.
 
 Runs on: host (PowerShell, in the repository folder)
 ```powershell
-scp labadmin@10.10.56.40:elastic/events.json inbox/<technique-key>/elastic/events.json
-scp labadmin@10.10.56.40:elastic/alerts.json inbox/<technique-key>/elastic/alerts.json
+scp hasker@10.10.56.40:elastic/events.json inbox/<technique-key>/elastic/events.json
+scp hasker@10.10.56.40:elastic/alerts.json inbox/<technique-key>/elastic/alerts.json
 ```
 
 ### Wazuh
@@ -163,6 +166,8 @@ say whether telemetry existed (Phase 4).
 - Crop to the SIEM's own content area: no browser tabs, address bar, bookmarks, profile picture,
   taskbar, clock, notifications or other windows.
 - Never a login page, a settings page that shows a secret, or `.env`.
+- Never a screenshot of the VMware window or any VMware dialog (amendment A19): it shows host
+  paths, VM display names and settings. Evidence screenshots show the SIEM's own content area only.
 - Only `index=soclab` in Splunk searches.
 - PNG only, named `01-alert.png`, `02-query.png`, `03-event.png` (optional).
 - Put them next to the exports in `inbox/<technique-key>/<siem>/`. Claude opens each one and lists

@@ -8,13 +8,18 @@ Snapshot -> Take Snapshot / Snapshot Manager).
 
 | VM | Snapshot | Contents | Taken in |
 |---|---|---|---|
-| victim | `S00-clean-os` | renamed host, lab accounts, original account removed, updates done | runbook 03 |
+| victim | `S00-clean-os` | renamed host, lab accounts, original account removed, updates done, 4 GB RAM, UTC time zone, no ISO attached | runbook 03 |
 | victim | `S10-telemetry` | audit policy, PowerShell logging, firewall rule, lockout policy, Sysmon, three agents installed and set to Manual, all stopped | runbook 06 |
 | victim | `S20-atomic-ready` | Invoke-AtomicRedTeam, pinned atomics, Defender lab mode, NAT disconnected | runbook 09 |
 | Kali | `K10-ready` | 2 GB RAM, netexec, the word list without the lab password | runbook 10 |
 | Wazuh, Splunk, Elastic | `SIEM-ready` | ingestion from the victim works (Phase 2); retaken in Phase 3 after the project's rules are installed | runbooks 05, 07, 08 |
 
 Write each snapshot's date in [versions.md](versions.md) (paste it in chat).
+
+Pre-project baselines (amendment A13-A19): `before-soc-home-lab` exists on the four VMs that
+existed before this project (victim, Wazuh, Splunk, Kali) and `base-os-installed` on the new VMs
+made for it. They are recorded in `versions.md` as baselines. They are not part of the scheme
+above, and no runbook reverts to them or builds on them.
 
 ## Rules
 

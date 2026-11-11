@@ -68,12 +68,31 @@ wc -l ~/soclab/wordlist.txt
 
 Expected: `20`.
 
-## 4. Snapshot `K10-ready`
+## 4. Disconnect the installer ISOs on every VM (amendment A19)
+
+An installer ISO left in a VM's virtual CD/DVD drive stores a host path in the VM's settings,
+can be booted by mistake, and may show up in a window you later crop. Do this for all five VMs
+(victim, Wazuh, Splunk, Elastic, Kali), each powered off:
+
+1. VM -> Settings -> CD/DVD (SATA or IDE).
+2. Untick "Connected" and "Connect at power on".
+3. Under "Connection", choose "Use physical drive" (auto detect) instead of "Use ISO image file",
+   so no ISO path remains in the settings; or select the drive and click Remove.
+
+Check each VM's Settings summary: the CD/DVD line must not name an `.iso` file. Do this before
+the VM's snapshots (`S00-clean-os` is the first one for the victim, `K10-ready` for Kali; the
+SIEM VMs' `SIEM-ready` come later), so the setting is part of them. If a VM already has a later
+snapshot, runbook 02 rule 6 applies.
+
+VERIFY: the names "Use physical drive" and "Connect at power on" against the VMware Workstation
+Pro documentation for your Workstation version.
+
+## 5. Snapshot `K10-ready`
 
 Shut Kali down and take `K10-ready` (powered off, runbook [02](02-snapshots.md)). The snapshot
-has the 20-word list without the password.
+has the 20-word list without the password and no ISO attached.
 
-## 5. At run time (Phase 5): append the password, run, revert
+## 6. At run time (Phase 5): append the password, run, revert
 
 This section is used in Phase 5; the exact netexec command is in the T1110.001 procedure written
 in Phase 3. Append the password of `labuser` as the last line without it entering the shell

@@ -12,8 +12,10 @@ the Splunk VM (runbook [07](07-splunk.md)) and the Elastic VM (runbook
 and test its agent.
 
 Downloads happen inside the victim during a NAT window (connect Network Adapter 2, download,
-disconnect). Configuration text travels from the host into the victim by copy and paste into
-Notepad, never the other way (A5).
+disconnect). Configuration files and the lab CA reach the victim through the SIEM-VM route of
+runbook [03](03-victim-baseline.md), section B2 (amendment A17): host `scp` to the `~/xfer/`
+folder of the SIEM VM that is powered on, victim `scp` from it into `C:\soclab\`, SHA-256 hashes
+compared, then `rm -rf ~/xfer`. No file goes the other way in this runbook. Below, `<siem-user>@<siem-ip>` is the account on that SIEM VM as in runbook 03.
 
 ## 1. Wazuh agent
 
@@ -33,7 +35,23 @@ Wazuh Windows agent installation page for the manager's version. If the manager 
 enrollment password (runbook 08), the same page gives the extra property; type the password only
 into that command and never into a file in the repository.
 
-Open `C:\Program Files (x86)\ossec-agent\ossec.conf` in Notepad (as administrator). Inside
+Bring the template into the victim (runbook 03, section B2; only the file name changes):
+
+Runs on: host (PowerShell, in the repository folder)
+```powershell
+scp lab/wazuh/agent-localfile.xml <siem-user>@<siem-ip>:xfer/
+Get-FileHash -Algorithm SHA256 lab\wazuh\agent-localfile.xml | Format-Table Hash
+```
+
+Runs on: victim (PowerShell)
+```powershell
+scp "<siem-user>@<siem-ip>:xfer/agent-localfile.xml" C:\soclab\
+Get-FileHash -Algorithm SHA256 C:\soclab\agent-localfile.xml | Format-Table Hash
+```
+
+(Create `~/xfer` on the SIEM VM first and delete it afterwards, as in runbook 03.) Open
+`C:\soclab\agent-localfile.xml` in Notepad next to `C:\Program Files (x86)\ossec-agent\ossec.conf`
+(opened as administrator). Inside
 `<ossec_config>`, remove the existing `<localfile>` blocks whose `<log_format>` is
 `eventchannel` (Application, Security, System), and paste the five `<localfile>` blocks from the
 template in their place (the blocks only, not the comment or the outer `<ossec_config>` lines).
@@ -81,15 +99,29 @@ installer interactively:
 VERIFY: installer pages and the Local System option against the Universal Forwarder Windows
 installation page for your forwarder version.
 
-Create an app folder for the lab configuration and paste the two templates into it (save
-`outputs.conf.example` as `outputs.conf`):
+Bring the two templates into the victim (runbook 03, section B2):
+
+Runs on: host (PowerShell, in the repository folder)
+```powershell
+scp lab/splunk/inputs.conf lab/splunk/outputs.conf.example <siem-user>@<siem-ip>:xfer/
+Get-FileHash -Algorithm SHA256 lab\splunk\inputs.conf, lab\splunk\outputs.conf.example | Format-Table Hash, Path
+```
+
+Create an app folder for the lab configuration and copy the two templates into it, saving
+`outputs.conf.example` as `outputs.conf`. The forwarder's own folder is not writable by a normal
+user, so fetch to `C:\soclab` first and then copy:
 
 Runs on: victim (elevated PowerShell)
 ```powershell
-New-Item -ItemType Directory -Force "C:\Program Files\SplunkUniversalForwarder\etc\apps\soclab_inputs\local" | Out-Null
-notepad "C:\Program Files\SplunkUniversalForwarder\etc\apps\soclab_inputs\local\inputs.conf"
-notepad "C:\Program Files\SplunkUniversalForwarder\etc\apps\soclab_inputs\local\outputs.conf"
+scp "<siem-user>@<siem-ip>:xfer/inputs.conf" "<siem-user>@<siem-ip>:xfer/outputs.conf.example" C:\soclab\
+Get-FileHash -Algorithm SHA256 C:\soclab\inputs.conf, C:\soclab\outputs.conf.example | Format-Table Hash, Path
+$app = "C:\Program Files\SplunkUniversalForwarder\etc\apps\soclab_inputs\local"
+New-Item -ItemType Directory -Force $app | Out-Null
+Copy-Item C:\soclab\inputs.conf "$app\inputs.conf"
+Copy-Item C:\soclab\outputs.conf.example "$app\outputs.conf"
 ```
+
+Delete `~/xfer` on the SIEM VM when both files are copied.
 
 Then restart and check:
 
@@ -129,13 +161,35 @@ Template: [lab/elastic/elastic-agent.yml.example](../../lab/elastic/elastic-agen
 Download the Elastic Agent Windows zip for exactly the `STACK_VERSION` of the Elastic VM from
 https://www.elastic.co/downloads/elastic-agent and extract it to `C:\soclab\`.
 
-Put the lab CA on the victim: on the host, open `lab-ca.crt` (from runbook 05, step 8) in a text
-editor, copy the PEM text, and save it in Notepad inside the victim as `C:\soclab\lab-ca.crt`.
+Put the lab CA and the template on the victim (runbook 03, section B2; the Elastic VM is the SIEM
+VM here, so `<siem-user>@<siem-ip>` is `hasker@10.10.56.40`). The CA is a public certificate; copy
+it into the transfer folder on the VM, and bring the template from the host:
 
-Paste the template into Notepad inside the victim and save it as `elastic-agent.yml` in the
-extracted folder (replace the file that ships there). Replace `CHANGE_ME` with the `id:api_key`
-value from runbook 05, step 11, typed or pasted from your password manager. Never copy the filled
-file out of the victim and never screenshot it.
+Runs on: Elastic VM
+```bash
+mkdir -p ~/xfer
+cp ~/elastic/lab-ca.crt ~/xfer/
+sha256sum ~/xfer/lab-ca.crt
+```
+
+Runs on: host (PowerShell, in the repository folder)
+```powershell
+scp lab/elastic/elastic-agent.yml.example hasker@10.10.56.40:xfer/
+Get-FileHash -Algorithm SHA256 lab\elastic\elastic-agent.yml.example | Format-Table Hash
+```
+
+Runs on: victim (PowerShell)
+```powershell
+scp "hasker@10.10.56.40:xfer/lab-ca.crt" "hasker@10.10.56.40:xfer/elastic-agent.yml.example" C:\soclab\
+Get-FileHash -Algorithm SHA256 C:\soclab\lab-ca.crt, C:\soclab\elastic-agent.yml.example | Format-Table Hash, Path
+```
+
+The hash of `lab-ca.crt` must equal the `sha256sum` printed on the VM, and the template's must
+equal the host's. Then delete `~/xfer` on the Elastic VM. Copy `C:\soclab\elastic-agent.yml.example`
+over `elastic-agent.yml` in the extracted folder (replace the file that ships there) and open it
+in Notepad. Replace `CHANGE_ME` with the `id:api_key` value from runbook 05, step 11, typed or
+pasted from your password manager. Never copy the filled file out of the victim and never
+screenshot it.
 
 Runs on: victim (elevated PowerShell, in the extracted Elastic Agent folder)
 ```powershell
