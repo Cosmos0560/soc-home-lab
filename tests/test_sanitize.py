@@ -326,6 +326,14 @@ def run_for(siem: str) -> str:
     )
 
 
+def test_a_splunk_run_keeps_its_licence_through_the_sanitizer(tmp_path: Path) -> None:
+    root = make_root(tmp_path)
+    source = write_inbox(root, {"events.json": "[]"}, siem="splunk", run=run_for("splunk"))
+    sanitize(root, source, out_dir(root, siem="splunk"))
+    written = yaml.safe_load((out_dir(root, siem="splunk") / "run.yaml").read_text())
+    assert written["siem_licence"] == "free"
+
+
 def test_elastic_runs_drop_agent_and_host_ids(tmp_path: Path) -> None:
     root = make_root(tmp_path)
     source = write_inbox(
