@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from soclab import __version__, cli
+from soclab.check import CHECKS
 from tests.gitrepo import make_repo
 from tests.helpers import PROJECT_ROOT, joined
 
@@ -22,6 +23,18 @@ MAPPING = (
 )
 
 
+OVERVIEW = "# Overview\n\n## Sources to check\n\n- Docs: https://docs.example.org/\n"
+
+
+def clean_files() -> dict[str, str | bytes]:
+    """The smallest repository that passes every check."""
+    return {
+        "mapping/mapping.yaml": MAPPING,
+        "docs/lab/00-overview.md": OVERVIEW,
+        "README.md": "hi\n",
+    }
+
+
 def _run(*argv: str) -> tuple[int, str, str]:
     out, err = io.StringIO(), io.StringIO()
     code = cli.main(list(argv), out=out, err=err)
@@ -30,24 +43,29 @@ def _run(*argv: str) -> tuple[int, str, str]:
 
 @pytest.mark.requires_git
 def test_a_clean_repository_passes(tmp_path: Path) -> None:
-    root = make_repo(tmp_path / "r", {"mapping/mapping.yaml": MAPPING, "README.md": "hi\n"})
+    root = make_repo(tmp_path / "r", clean_files())
     code, out, _ = _run("check", "--root", str(root))
     assert code == cli.EXIT_OK
-    assert out.splitlines() == ["== hygiene: ok", "== mapping: ok", "soclab check: PASSED"]
+    assert out.splitlines() == [f"== {name}: ok" for name, _ in CHECKS] + ["soclab check: PASSED"]
 
 
 @pytest.mark.requires_git
 def test_findings_are_listed_and_fail_the_check(tmp_path: Path) -> None:
     address = joined("a", "@", "example", ".org")
-    root = make_repo(tmp_path / "r", {"notes.md": f"x\n{address}\n"})
+    files = clean_files()
+    del files["mapping/mapping.yaml"]
+    root = make_repo(tmp_path / "r", {**files, "notes.md": f"x\n{address}\n"})
     code, out, _ = _run("check", "--root", str(root))
     assert code == cli.EXIT_FINDINGS
-    assert out.splitlines() == [
+    lines = out.splitlines()
+    assert lines[:4] == [
         "notes.md:2: [email] email address",
         "== hygiene: 1 finding(s)",
         "mapping/mapping.yaml: [mapping] missing",
         "== mapping: 1 finding(s)",
-        "soclab check: FAILED (2 findings)",
+    ]
+    assert lines[4:] == [f"== {name}: ok" for name, _ in CHECKS[2:]] + [
+        "soclab check: FAILED (2 findings)"
     ]
     assert address not in out
 

@@ -11,6 +11,7 @@ from soclab.findings import Finding
 from soclab.hygiene import BINARY_PROBE_BYTES, check_file, is_binary
 from soclab.mapping import check_mapping
 from soclab.repo import checked_files
+from soclab.runbooks import check_runbooks
 
 MAX_FILE_BYTES = 16 * 1024 * 1024
 
@@ -37,6 +38,7 @@ def check_hygiene(root: Path) -> list[Finding]:
 CHECKS: tuple[tuple[str, Callable[[Path], list[Finding]]], ...] = (
     ("hygiene", check_hygiene),
     ("mapping", check_mapping),
+    ("runbooks", check_runbooks),
 )
 
 
