@@ -1,0 +1,10 @@
+<!-- Wazuh manager: keep every received event in archives.json (PLAN.md D15).
+     Runs on: Wazuh VM. Add the logall_json line inside the existing global section of
+     /var/ossec/etc/ossec.conf (runbook docs/lab/08-wazuh.md); do not add a second global
+     section. archives.json then shows events that arrived but raised no alert, which is how a
+     write-up tells "no telemetry" from "the rule missed". -->
+<ossec_config>
+  <global>
+    <logall_json>yes</logall_json>
+  </global>
+</ossec_config>

@@ -31,9 +31,12 @@ SPLUNK_INPUTS = "lab/splunk/inputs.conf"
 SPLUNK_OUTPUTS = "lab/splunk/outputs.conf.example"
 SPLUNK_INDEXES = "lab/splunk/indexes.conf"
 WAZUH_LOCALFILE = "lab/wazuh/agent-localfile.xml"
+WAZUH_LOGALL = "lab/wazuh/manager-logall.xml"
+DEFENDER_SCRIPT = "lab/victim/defender-lab-mode.ps1"
 VICTIM_SCRIPTS = (
     "lab/victim/audit-policy.ps1",
     "lab/victim/powershell-logging.ps1",
+    DEFENDER_SCRIPT,
 )
 
 # The Windows event channels every agent collects (PLAN.md D15 with A4).
@@ -69,6 +72,7 @@ SECRET_NAME = re.compile(r"(?i)password|secret|token|key")
 ENV_LINE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)=(.*)")
 HOST_GUARD = "$env:COMPUTERNAME -ne 'WIN10-VICTIM'"
 REQUIRES_ADMIN = "#Requires -RunAsAdministrator"
+ROUTE_GUARD = "Get-NetRoute -DestinationPrefix '0.0.0.0/0'"
 
 
 def _size(value: object) -> int | None:
@@ -239,6 +243,15 @@ def victim_script_problems(text: str) -> list[str]:
     return problems
 
 
+def defender_script_problems(text: str) -> list[str]:
+    """Defender lab mode additionally refuses to run while the victim has a default route
+    (PLAN.md D16: only on VMnet10, NAT disconnected)."""
+    problems = victim_script_problems(text)
+    if ROUTE_GUARD not in text:
+        problems.append("missing the guard that refuses to run while a default route exists")
+    return problems
+
+
 def _channel_problems(found: list[str]) -> list[str]:
     problems = [f"channel `{name}` is missing" for name in CHANNELS if name not in found]
     problems.extend(f"unexpected channel `{name}`" for name in found if name not in CHANNELS)
@@ -334,6 +347,18 @@ def wazuh_localfile_problems(text: str) -> list[str]:
     return _channel_problems(found) + problems
 
 
+def wazuh_logall_problems(text: str) -> list[str]:
+    """Wazuh manager: `logall_json` on inside `global`, so archives.json keeps every event."""
+    root = parse_wazuh_xml(text)
+    if root is None:
+        return ["not well-formed XML, or it declares a DOCTYPE or ENTITY"]
+    values = [(node.text or "").strip() for node in root.iter("logall_json")]
+    in_global = [node for node in root.iter("global") if node.find("logall_json") is not None]
+    if values != ["yes"] or not in_global:
+        return ["must set <logall_json>yes</logall_json> once, inside <global>"]
+    return []
+
+
 def elastic_agent_problems(text: str) -> list[str]:
     """Standalone Elastic Agent: TLS to the Elastic VM, API key only as a placeholder, the five
     channels as winlog streams."""
@@ -378,7 +403,9 @@ SINGLE_CHECKS: dict[str, Callable[[str], list[str]]] = {
     SPLUNK_OUTPUTS: splunk_outputs_problems,
     SPLUNK_INDEXES: splunk_indexes_problems,
     WAZUH_LOCALFILE: wazuh_localfile_problems,
+    WAZUH_LOGALL: wazuh_logall_problems,
     **dict.fromkeys(VICTIM_SCRIPTS, victim_script_problems),
+    DEFENDER_SCRIPT: defender_script_problems,
 }
 
 

@@ -49,11 +49,11 @@ Do the runbooks in this order. Each one says which snapshot to take at its end.
 4. [04 Sysmon](04-sysmon.md): Sysmon with the pinned sysmon-modular configuration.
 5. [05 Elastic VM](05-elastic-vm.md): Ubuntu, Docker Engine, Elasticsearch and Kibana with TLS.
 6. [07 Splunk](07-splunk.md): rename, clean up, index `soclab`, receiving, add-ons, licence.
-7. 08 Wazuh (`08-wazuh.md`, pending): new passwords, UTC, `logall_json`, where custom rules go.
+7. [08 Wazuh](08-wazuh.md): new passwords, UTC, `logall_json`, where custom rules go.
 8. [06 Agents](06-agents.md): Wazuh agent, Splunk Universal Forwarder and Elastic Agent on the
    victim, all set to Manual; snapshot `S10-telemetry`. (Done after 07 and 08 because each agent
    needs its SIEM to be ready.)
-9. 09 Atomic Red Team (`09-atomic.md`, pending): Invoke-AtomicRedTeam and pinned atomics, Defender lab
+9. [09 Atomic Red Team](09-atomic.md): Invoke-AtomicRedTeam and pinned atomics, Defender lab
    mode, NAT off; snapshot `S20-atomic-ready`.
 10. 10 Kali (`10-kali.md`, pending): RAM, netexec, the word list; snapshot `K10-ready`.
 11. 11 Run and export (`11-run-and-export.md`, pending): the per-run checklist, exports, screenshots,

@@ -13,6 +13,7 @@ import yaml
 from soclab.labtemplates import (
     CHANNELS,
     COMPOSE,
+    DEFENDER_SCRIPT,
     ELASTIC_AGENT,
     ENV_EXAMPLE,
     SINGLE_CHECKS,
@@ -21,8 +22,10 @@ from soclab.labtemplates import (
     SPLUNK_OUTPUTS,
     VICTIM_SCRIPTS,
     WAZUH_LOCALFILE,
+    WAZUH_LOGALL,
     check_lab_templates,
     compose_problems,
+    defender_script_problems,
     elastic_agent_problems,
     env_example_problems,
     parse_env,
@@ -32,6 +35,7 @@ from soclab.labtemplates import (
     splunk_outputs_problems,
     victim_script_problems,
     wazuh_localfile_problems,
+    wazuh_logall_problems,
 )
 from tests.helpers import PROJECT_ROOT
 
@@ -567,3 +571,48 @@ def test_an_empty_elastic_agent_file_misses_everything() -> None:
         "output must trust the lab CA (ssl.certificate_authorities)",
     ]
     assert len(problems) == 3 + len(CHANNELS)
+
+
+# -- Wazuh manager logall and Defender lab mode ------------------------------------------------
+@pytest.mark.reads_repository
+def test_the_real_logall_and_defender_templates_pass() -> None:
+    assert wazuh_logall_problems(real(WAZUH_LOGALL)) == []
+    assert defender_script_problems(real(DEFENDER_SCRIPT)) == []
+
+
+LOGALL_PROBLEM = "must set <logall_json>yes</logall_json> once, inside <global>"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "<ossec_config><global><logall_json>no</logall_json></global></ossec_config>",
+        "<ossec_config><logall_json>yes</logall_json></ossec_config>",
+        "<ossec_config><global/></ossec_config>",
+        "<global><logall_json>yes</logall_json></global><global><logall_json>yes</logall_json>"
+        "</global>",
+    ],
+)
+def test_logall_must_be_on_once_inside_global(text: str) -> None:
+    assert wazuh_logall_problems(text) == [LOGALL_PROBLEM]
+
+
+def test_malformed_logall_xml_is_refused() -> None:
+    assert wazuh_logall_problems("<global>") == [
+        "not well-formed XML, or it declares a DOCTYPE or ENTITY"
+    ]
+
+
+def test_defender_lab_mode_must_refuse_while_nat_is_connected() -> None:
+    text = real(DEFENDER_SCRIPT).replace("Get-NetRoute -DestinationPrefix '0.0.0.0/0'", "$null")
+    assert defender_script_problems(text) == [
+        "missing the guard that refuses to run while a default route exists"
+    ]
+
+
+def test_defender_lab_mode_also_needs_the_victim_guards() -> None:
+    assert defender_script_problems("Set-MpPreference\n") == [
+        "missing `#Requires -RunAsAdministrator`",
+        "missing the guard that refuses to run outside win10-victim",
+        "missing the guard that refuses to run while a default route exists",
+    ]
