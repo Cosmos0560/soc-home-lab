@@ -11,14 +11,27 @@ import pytest
 import yaml
 
 from soclab.labtemplates import (
+    CHANNELS,
     COMPOSE,
+    ELASTIC_AGENT,
     ENV_EXAMPLE,
+    SINGLE_CHECKS,
+    SPLUNK_INDEXES,
+    SPLUNK_INPUTS,
+    SPLUNK_OUTPUTS,
     VICTIM_SCRIPTS,
+    WAZUH_LOCALFILE,
     check_lab_templates,
     compose_problems,
+    elastic_agent_problems,
     env_example_problems,
     parse_env,
+    parse_wazuh_xml,
+    splunk_indexes_problems,
+    splunk_inputs_problems,
+    splunk_outputs_problems,
     victim_script_problems,
+    wazuh_localfile_problems,
 )
 from tests.helpers import PROJECT_ROOT
 
@@ -301,7 +314,7 @@ def test_a_victim_script_without_guards_is_refused() -> None:
 
 # -- the repository-level check ------------------------------------------------------------------
 def copy_templates(root: Path) -> None:
-    for path in (COMPOSE, ENV_EXAMPLE, *VICTIM_SCRIPTS):
+    for path in (COMPOSE, ENV_EXAMPLE, *SINGLE_CHECKS):
         target = root / path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes((PROJECT_ROOT / path).read_bytes())
@@ -309,7 +322,7 @@ def copy_templates(root: Path) -> None:
 
 def test_missing_templates_are_reported(tmp_path: Path) -> None:
     findings = check_lab_templates(tmp_path)
-    assert sorted(f.path for f in findings) == sorted([COMPOSE, ENV_EXAMPLE, *VICTIM_SCRIPTS])
+    assert sorted(f.path for f in findings) == sorted([COMPOSE, ENV_EXAMPLE, *SINGLE_CHECKS])
     assert {f.message for f in findings} == {"template is missing"}
 
 
@@ -350,3 +363,207 @@ def test_a_service_without_environment_misses_every_setting() -> None:
     problems = compose_with(change)
     assert "service `es01`: `xpack.security.enabled` must be `true`" in problems
     assert "service `es01`: ES_JAVA_OPTS must set both -Xms and -Xmx" in problems
+
+
+# -- the agents: the same five channels everywhere (A4) -------------------------------------------
+def real(path: str) -> str:
+    return (PROJECT_ROOT / path).read_text(encoding="utf-8")
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize(
+    ("path", "checker"),
+    [
+        (ELASTIC_AGENT, elastic_agent_problems),
+        (SPLUNK_INPUTS, splunk_inputs_problems),
+        (SPLUNK_OUTPUTS, splunk_outputs_problems),
+        (SPLUNK_INDEXES, splunk_indexes_problems),
+        (WAZUH_LOCALFILE, wazuh_localfile_problems),
+    ],
+)
+def test_the_real_agent_and_splunk_templates_pass(
+    path: str, checker: Callable[[str], list[str]]
+) -> None:
+    assert checker(real(path)) == []
+
+
+def test_there_are_five_channels_including_defender() -> None:
+    assert len(CHANNELS) == 5
+    assert "Microsoft-Windows-Windows Defender/Operational" in CHANNELS
+
+
+SPLUNK_STANZA = "[WinEventLog://{name}]\ndisabled = 0\nindex = soclab\nrenderXml = true\n\n"
+
+
+def splunk_inputs(names: tuple[str, ...] = CHANNELS) -> str:
+    return "".join(SPLUNK_STANZA.format(name=name) for name in names)
+
+
+def test_splunk_inputs_with_the_five_channels_pass() -> None:
+    assert splunk_inputs_problems(splunk_inputs()) == []
+
+
+def test_splunk_inputs_need_all_five_channels() -> None:
+    assert splunk_inputs_problems(splunk_inputs(CHANNELS[:4])) == [
+        "channel `Microsoft-Windows-Windows Defender/Operational` is missing"
+    ]
+
+
+def test_splunk_inputs_refuse_an_extra_channel() -> None:
+    assert splunk_inputs_problems(splunk_inputs((*CHANNELS, "Application"))) == [
+        "unexpected channel `Application`"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "problem"),
+    [
+        ("renderXml = true", "renderXml = false", "must have `renderXml = true`"),
+        ("index = soclab", "index = main", "must have `index = soclab`"),
+        ("disabled = 0", "disabled = 1", "must have `disabled = 0`"),
+    ],
+)
+def test_splunk_inputs_settings_are_required(old: str, new: str, problem: str) -> None:
+    text = splunk_inputs(("Security",)).replace(old, new) + splunk_inputs(CHANNELS[1:])
+    assert splunk_inputs_problems(text) == [f"[WinEventLog://Security] {problem}"]
+
+
+def test_splunk_keys_are_case_sensitive() -> None:
+    text = splunk_inputs(("Security",)).replace("renderXml", "renderxml")
+    text += splunk_inputs(CHANNELS[1:])
+    assert splunk_inputs_problems(text) == ["[WinEventLog://Security] must have `renderXml = true`"]
+
+
+@pytest.mark.parametrize("text", ["no stanza line\n", "[a]\nx = 1\n[a]\ny = 2\n"])
+def test_invalid_splunk_conf_is_refused(text: str) -> None:
+    for checker in (splunk_inputs_problems, splunk_outputs_problems, splunk_indexes_problems):
+        assert checker(text) == ["not a valid Splunk .conf file"]
+
+
+NO_GROUP = "[tcpout] defaultGroup must name a [tcpout:<group>] stanza"
+
+
+@pytest.mark.parametrize(
+    ("text", "problem"),
+    [
+        ("[tcpout]\n", NO_GROUP),
+        ("[tcpout]\ndefaultGroup = g\n", NO_GROUP),
+        ("[tcpout]\ndefaultGroup = g\n[tcpout:g]\nserver = 192.0.2.7:9997\n", None),
+        ("[tcpout]\ndefaultGroup = g\n[tcpout:g]\nserver = 10.10.56.30:9998\n", None),
+        ("[tcpout]\ndefaultGroup = g\n[tcpout:g]\n", None),
+    ],
+)
+def test_splunk_outputs_only_go_to_the_splunk_vm(text: str, problem: str | None) -> None:
+    expected = problem or "[tcpout:g] server must be 10.10.56.30:9997"
+    assert splunk_outputs_problems(text) == [expected]
+
+
+def test_splunk_indexes_need_the_soclab_stanza_and_paths() -> None:
+    assert splunk_indexes_problems("[main]\nhomePath = x\n") == ["no [soclab] index stanza"]
+    assert splunk_indexes_problems("[soclab]\nhomePath = x\n") == [
+        "[soclab] must set `coldPath`",
+        "[soclab] must set `thawedPath`",
+    ]
+
+
+WAZUH_BLOCK = "<localfile><location>{name}</location><log_format>{fmt}</log_format></localfile>"
+
+
+def wazuh(names: tuple[str, ...] = CHANNELS, fmt: str = "eventchannel") -> str:
+    blocks = "".join(WAZUH_BLOCK.format(name=name, fmt=fmt) for name in names)
+    return f"<!-- comment -->\n<ossec_config>{blocks}</ossec_config>\n"
+
+
+def test_wazuh_localfile_with_the_five_channels_passes() -> None:
+    assert wazuh_localfile_problems(wazuh()) == []
+
+
+def test_wazuh_localfile_needs_every_channel_once() -> None:
+    assert wazuh_localfile_problems(wazuh((*CHANNELS[:4], "Security"))) == [
+        "channel `Microsoft-Windows-Windows Defender/Operational` is missing",
+        "channel `Security` is listed twice",
+    ]
+
+
+def test_wazuh_localfile_needs_eventchannel_format() -> None:
+    problems = wazuh_localfile_problems(wazuh(fmt="syslog"))
+    assert problems == [f"localfile `{name}` must use log_format eventchannel" for name in CHANNELS]
+
+
+ENTITY_BOMB = '<!DOCTYPE x [<!ENTITY e "boom">]><ossec_config>&e;</ossec_config>'
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["<ossec_config><localfile></ossec_config>", ENTITY_BOMB, '<!ENTITY e "x">'],
+)
+def test_malformed_or_declaring_wazuh_xml_is_refused(text: str) -> None:
+    assert parse_wazuh_xml(text) is None
+    assert wazuh_localfile_problems(text) == [
+        "not well-formed XML, or it declares a DOCTYPE or ENTITY"
+    ]
+
+
+def test_several_top_level_wazuh_elements_parse() -> None:
+    root = parse_wazuh_xml("<group name='a'><rule id='1'/></group><group name='b'/>")
+    assert root is not None
+    assert [group.get("name") for group in root] == ["a", "b"]
+
+
+def agent_with(change: Callable[[dict[str, Any]], None]) -> list[str]:
+    data = yaml.safe_load(real(ELASTIC_AGENT))
+    change(data)
+    return elastic_agent_problems(yaml.safe_dump(data))
+
+
+@pytest.mark.parametrize(
+    "hosts", [[], ["http://10.10.56.40:9200"], ["https://10.10.56.40:9200", "https://x.org:9200"]]
+)
+def test_elastic_agent_must_send_over_tls_to_the_elastic_vm(hosts: list[str]) -> None:
+    def change(data: dict[str, Any]) -> None:
+        data["outputs"]["default"]["hosts"] = hosts
+
+    assert agent_with(change) == ["output hosts must all be https://10.10.56.40:..."]
+
+
+def test_elastic_agent_api_key_must_be_the_placeholder() -> None:
+    def change(data: dict[str, Any]) -> None:
+        data["outputs"]["default"]["api_key"] = "abc:def-not-real"
+
+    problems = agent_with(change)
+    assert problems == ["output api_key must be exactly CHANGE_ME"]
+    assert "abc:def" not in problems[0]
+
+
+def test_elastic_agent_must_trust_the_lab_ca() -> None:
+    def change(data: dict[str, Any]) -> None:
+        del data["outputs"]["default"]["ssl.certificate_authorities"]
+
+    assert agent_with(change) == ["output must trust the lab CA (ssl.certificate_authorities)"]
+
+
+def test_elastic_agent_needs_the_five_winlog_channels() -> None:
+    def change(data: dict[str, Any]) -> None:
+        data["inputs"][0]["streams"].pop()
+        data["inputs"].append({"type": "logfile", "streams": [{"name": "ignored"}]})
+
+    assert agent_with(change) == [
+        "channel `Microsoft-Windows-Windows Defender/Operational` is missing"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "problem"), [("a: [", "not valid YAML"), ("- x\n", "not a YAML mapping")]
+)
+def test_unusable_elastic_agent_files_are_refused(text: str, problem: str) -> None:
+    assert elastic_agent_problems(text) == [problem]
+
+
+def test_an_empty_elastic_agent_file_misses_everything() -> None:
+    problems = elastic_agent_problems("{}\n")
+    assert problems[:3] == [
+        "output hosts must all be https://10.10.56.40:...",
+        "output api_key must be exactly CHANGE_ME",
+        "output must trust the lab CA (ssl.certificate_authorities)",
+    ]
+    assert len(problems) == 3 + len(CHANNELS)

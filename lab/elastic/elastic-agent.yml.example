@@ -1,0 +1,53 @@
+# Standalone Elastic Agent for the soc-home-lab victim (PLAN.md D14, D15, amendment A4).
+# Runs on: victim, saved as elastic-agent.yml next to elastic-agent.exe before
+# `elastic-agent install` (runbook docs/lab/06-agents.md). Replace CHANGE_ME on the victim only,
+# with the `id:api_key` value from runbook 05; never commit or screenshot the filled file.
+#
+# VERIFY: compare with the standalone policy Kibana generates for the Windows and System
+# integrations at your STACK_VERSION. The dataset names must match those integrations, so their
+# ingest pipelines parse the events.
+outputs:
+  default:
+    type: elasticsearch
+    hosts: ["https://10.10.56.40:9200"]
+    api_key: "CHANGE_ME"
+    ssl.certificate_authorities: ["C:/soclab/lab-ca.crt"]
+
+agent:
+  monitoring:
+    enabled: false
+    logs: false
+    metrics: false
+
+inputs:
+  - id: winlog-soclab
+    type: winlog
+    use_output: default
+    data_stream:
+      namespace: default
+    streams:
+      - id: winlog-security
+        name: Security
+        data_stream:
+          dataset: system.security
+          type: logs
+      - id: winlog-system
+        name: System
+        data_stream:
+          dataset: system.system
+          type: logs
+      - id: winlog-sysmon
+        name: Microsoft-Windows-Sysmon/Operational
+        data_stream:
+          dataset: windows.sysmon_operational
+          type: logs
+      - id: winlog-powershell
+        name: Microsoft-Windows-PowerShell/Operational
+        data_stream:
+          dataset: windows.powershell_operational
+          type: logs
+      - id: winlog-defender
+        name: Microsoft-Windows-Windows Defender/Operational
+        data_stream:
+          dataset: windows.windows_defender
+          type: logs

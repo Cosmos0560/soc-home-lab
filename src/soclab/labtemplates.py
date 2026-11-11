@@ -6,10 +6,12 @@ agent."""
 
 from __future__ import annotations
 
+import configparser
 import re
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
+from xml.etree import ElementTree
 
 import yaml
 
@@ -19,8 +21,16 @@ CHECK = "lab-template"
 PLACEHOLDER = "CHANGE_ME"
 LAB_IP = "10.10.56.40"
 
+SPLUNK_IP = "10.10.56.30"
+INDEX = "soclab"
+
 COMPOSE = "lab/elastic/docker-compose.yml"
 ENV_EXAMPLE = "lab/elastic/.env.example"
+ELASTIC_AGENT = "lab/elastic/elastic-agent.yml.example"
+SPLUNK_INPUTS = "lab/splunk/inputs.conf"
+SPLUNK_OUTPUTS = "lab/splunk/outputs.conf.example"
+SPLUNK_INDEXES = "lab/splunk/indexes.conf"
+WAZUH_LOCALFILE = "lab/wazuh/agent-localfile.xml"
 VICTIM_SCRIPTS = (
     "lab/victim/audit-policy.ps1",
     "lab/victim/powershell-logging.ps1",
@@ -229,6 +239,129 @@ def victim_script_problems(text: str) -> list[str]:
     return problems
 
 
+def _channel_problems(found: list[str]) -> list[str]:
+    problems = [f"channel `{name}` is missing" for name in CHANNELS if name not in found]
+    problems.extend(f"unexpected channel `{name}`" for name in found if name not in CHANNELS)
+    problems.extend(
+        f"channel `{name}` is listed twice" for name in sorted(set(found)) if found.count(name) > 1
+    )
+    return problems
+
+
+def _conf(text: str) -> configparser.ConfigParser | None:
+    """A Splunk .conf file: `[stanza]` sections of `key = value` lines, `#` comments."""
+    parser = configparser.ConfigParser(
+        interpolation=None, delimiters=("=",), comment_prefixes=("#",), strict=True
+    )
+    parser.optionxform = str  # type: ignore[assignment,method-assign]  # Splunk keys are case-sensitive
+    try:
+        parser.read_string(text)
+    except configparser.Error:
+        return None
+    return parser
+
+
+def splunk_inputs_problems(text: str) -> list[str]:
+    """Universal Forwarder inputs: the five channels, each enabled, as XML, into `soclab`."""
+    conf = _conf(text)
+    if conf is None:
+        return ["not a valid Splunk .conf file"]
+    prefix = "WinEventLog://"
+    stanzas = [name for name in conf.sections() if name.startswith(prefix)]
+    problems = _channel_problems([name[len(prefix) :] for name in stanzas])
+    for name in stanzas:
+        section = conf[name]
+        if section.get("disabled") not in {"0", "false"}:
+            problems.append(f"[{name}] must have `disabled = 0`")
+        if section.get("renderXml") != "true":
+            problems.append(f"[{name}] must have `renderXml = true`")
+        if section.get("index") != INDEX:
+            problems.append(f"[{name}] must have `index = {INDEX}`")
+    return problems
+
+
+def splunk_outputs_problems(text: str) -> list[str]:
+    """Universal Forwarder output: only the Splunk VM's receiving port on VMnet10."""
+    conf = _conf(text)
+    if conf is None:
+        return ["not a valid Splunk .conf file"]
+    group = conf.get("tcpout", "defaultGroup", fallback=None)
+    if group is None or not conf.has_section(f"tcpout:{group}"):
+        return ["[tcpout] defaultGroup must name a [tcpout:<group>] stanza"]
+    if conf.get(f"tcpout:{group}", "server", fallback=None) != f"{SPLUNK_IP}:9997":
+        return [f"[tcpout:{group}] server must be {SPLUNK_IP}:9997"]
+    return []
+
+
+def splunk_indexes_problems(text: str) -> list[str]:
+    conf = _conf(text)
+    if conf is None:
+        return ["not a valid Splunk .conf file"]
+    if not conf.has_section(INDEX):
+        return [f"no [{INDEX}] index stanza"]
+    return [
+        f"[{INDEX}] must set `{key}`"
+        for key in ("homePath", "coldPath", "thawedPath")
+        if not conf.get(INDEX, key, fallback="")
+    ]
+
+
+def parse_wazuh_xml(text: str) -> ElementTree.Element | None:
+    """Wazuh configuration and rule files may have several top-level elements, so they are
+    parsed inside a synthetic root. DOCTYPE and ENTITY declarations are refused before parsing
+    (no entity expansion)."""
+    if "<!DOCTYPE" in text or "<!ENTITY" in text:
+        return None
+    try:
+        # Safe here: DOCTYPE and ENTITY declarations were refused above.
+        return ElementTree.fromstring(f"<soclab-root>{text}</soclab-root>")
+    except ElementTree.ParseError:
+        return None
+
+
+def wazuh_localfile_problems(text: str) -> list[str]:
+    """Wazuh agent: the five channels as `eventchannel` localfile blocks."""
+    root = parse_wazuh_xml(text)
+    if root is None:
+        return ["not well-formed XML, or it declares a DOCTYPE or ENTITY"]
+    found: list[str] = []
+    problems: list[str] = []
+    for block in root.iter("localfile"):
+        location = (block.findtext("location") or "").strip()
+        if (block.findtext("log_format") or "").strip() != "eventchannel":
+            problems.append(f"localfile `{location}` must use log_format eventchannel")
+        found.append(location)
+    return _channel_problems(found) + problems
+
+
+def elastic_agent_problems(text: str) -> list[str]:
+    """Standalone Elastic Agent: TLS to the Elastic VM, API key only as a placeholder, the five
+    channels as winlog streams."""
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError:
+        return ["not valid YAML"]
+    if not isinstance(data, dict):
+        return ["not a YAML mapping"]
+    problems: list[str] = []
+    output = (data.get("outputs") or {}).get("default") or {}
+    hosts = output.get("hosts") or []
+    if not hosts or any(not str(host).startswith(f"https://{LAB_IP}:") for host in hosts):
+        problems.append(f"output hosts must all be https://{LAB_IP}:...")
+    if output.get("api_key") != PLACEHOLDER:
+        problems.append(f"output api_key must be exactly {PLACEHOLDER}")
+    if not output.get("ssl.certificate_authorities"):
+        problems.append("output must trust the lab CA (ssl.certificate_authorities)")
+    names = [
+        str(stream.get("name"))
+        for item in data.get("inputs") or []
+        if isinstance(item, dict) and item.get("type") == "winlog"
+        for stream in item.get("streams") or []
+        if isinstance(stream, dict)
+    ]
+    return problems + _channel_problems(names)
+
+
 def _read(root: Path, path: str) -> str | None:
     file = root / path
     return file.read_text(encoding="utf-8") if file.is_file() else None
@@ -238,8 +371,19 @@ def _findings(path: str, problems: list[str]) -> list[Finding]:
     return [Finding(path, 0, CHECK, problem) for problem in problems]
 
 
+# Templates checked on their own text; the compose file and .env.example are checked together.
+SINGLE_CHECKS: dict[str, Callable[[str], list[str]]] = {
+    ELASTIC_AGENT: elastic_agent_problems,
+    SPLUNK_INPUTS: splunk_inputs_problems,
+    SPLUNK_OUTPUTS: splunk_outputs_problems,
+    SPLUNK_INDEXES: splunk_indexes_problems,
+    WAZUH_LOCALFILE: wazuh_localfile_problems,
+    **dict.fromkeys(VICTIM_SCRIPTS, victim_script_problems),
+}
+
+
 def check_lab_templates(root: Path) -> list[Finding]:
-    texts = {path: _read(root, path) for path in (COMPOSE, ENV_EXAMPLE, *VICTIM_SCRIPTS)}
+    texts = {path: _read(root, path) for path in (COMPOSE, ENV_EXAMPLE, *SINGLE_CHECKS)}
     findings = [
         Finding(path, 0, CHECK, "template is missing")
         for path, text in texts.items()
@@ -251,10 +395,7 @@ def check_lab_templates(root: Path) -> list[Finding]:
         env = texts[ENV_EXAMPLE]
         if env is not None:
             findings.extend(_findings(ENV_EXAMPLE, env_example_problems(env, compose)))
-    single: tuple[tuple[str, Callable[[str], list[str]]], ...] = tuple(
-        (path, victim_script_problems) for path in VICTIM_SCRIPTS
-    )
-    for path, checker in single:
+    for path, checker in SINGLE_CHECKS.items():
         text = texts[path]
         if text is not None:
             findings.extend(_findings(path, checker(text)))

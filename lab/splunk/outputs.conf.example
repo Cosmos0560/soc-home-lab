@@ -1,0 +1,10 @@
+# Splunk Universal Forwarder output for the soc-home-lab victim (PLAN.md D15).
+# Runs on: victim, as
+#   C:\Program Files\SplunkUniversalForwarder\etc\apps\soclab_inputs\local\outputs.conf
+# (runbook docs/lab/06-agents.md). Sends to the Splunk VM's receiving port on VMnet10.
+
+[tcpout]
+defaultGroup = soclab_indexer
+
+[tcpout:soclab_indexer]
+server = 10.10.56.30:9997
