@@ -311,7 +311,10 @@ fetched, Defender lab mode, NAT NIC disconnected). **Every run starts by reverti
 `S20-atomic-ready`.** SIEM VMs: `SIEM-ready` after ingestion works and the project's rules are
 installed; revert after evidence is exported, never before. Kali: `K10-ready`.
 Rules: export before revert; never take a snapshot of the victim after an attack; snapshot
-names and dates go in `docs/lab/versions.md`.
+names and dates go in `docs/lab/versions.md`. Snapshots are taken with the VM powered off, so a
+revert boots the VM and VMware Tools sets the clock at boot (D26). Between owner sittings,
+temporary working snapshots named `tmp-...` may be taken; they are not part of this scheme and
+are deleted once the D12 snapshot that replaces them exists. (Phase 2a deviation 6, accepted.)
 Reason: each run must start from the same state, and the only agent running is the one for the
 SIEM under test, so no agent buffers events from an earlier run and ships them to the next SIEM.
 Rejected: one long-lived victim (state leaks between techniques; persistence techniques would
@@ -418,7 +421,13 @@ Decision:
 - `inbox/<technique-key>/<siem>/` (git-ignored): raw exports and screenshots from the owner, plus
   `run.yaml` from `lab/run.yaml.example` (run ID `R-<technique>-<siem>-<YYYYMMDDTHHMMZ>`, UTC
   start and end, Atomic GUID, agent, outcome as observed, failed attempts for T1110.001 (A2),
-  notes).
+  notes). The schema is `src/soclab/runs.py` (Phase 2a deviation 3, accepted): procedure kind
+  `atomic`, `manual` or `fieldcheck`; the field check uses technique key `_fieldcheck` and run
+  ID `R-FIELDCHECK-<siem>-<YYYYMMDDTHHMMZ>`; the run ID ends with the minute of the start time;
+  `time_source` is `atomic-execution-log` (required for Atomic runs), `kali-clock` or
+  `victim-clock`; the checklist items `nat_disconnected`, `only_this_agent_running`,
+  `ui_timezone_utc` and `time_synced` must be true, and `defender_lab_mode` is false only for the
+  Defender-on run (the only run that may be `prevented`).
 - (A5) No file leaves the victim directly: no shared folders, no drag-and-drop, no SMB share, no
   SSH server on the victim. Victim telemetry reaches the host only through SIEM exports. The
   owner writes `run.yaml` on the host; its UTC start and end come from the Atomic execution log
@@ -432,13 +441,24 @@ Decision:
   `C:\Users\REDACTED_USER\`, host names not in the lab allowlist to `REDACTED_HOST`, user names
   not in the lab allowlist to `REDACTED_USER`, every term of the local denylist to
   `REDACTED_TERM`); consistent pseudonyms within a run, so correlation still reads; deterministic
-  output (sorted keys, LF).
+  output (sorted keys, LF). Pseudonyms are numbered per run (Phase 2a deviation 2, accepted):
+  `REDACTED_HOST_<n>`, `REDACTED_USER_<n>`, `REDACTED_IP_<n>` (an IPv4-mapped IPv6 address shares
+  the pseudonym of its IPv4 form) and `REDACTED_M_<n>` for the Sysmon GUID machine part; profile
+  paths use plain `REDACTED_USER`, machine GUIDs `REDACTED_GUID`, MACs `REDACTED_MAC`, and email
+  addresses are redacted to `REDACTED_EMAIL`.
+- The sanitizer refuses, never trims (Phase 2a deviation 4, accepted): an export over the limits
+  below, a file type it does not handle, a `run.yaml` that fails the schema or does not match its
+  folder, and any output in which its final check (the redaction patterns and the hygiene checks
+  run again) still finds identifying data. Its messages give file, line, field kind and counts,
+  never a value.
 - (A8) Address policy: kept as-is are `127.0.0.0/8`, `::1`, `0.0.0.0`, `::` and the `-`
   placeholder (they identify nothing). IPv6 link-local `fe80::/10` is redacted, because it can
   embed a MAC address. Tests cover every one of these cases.
 - Lab allowlist: hosts `win10-victim`, `wazuh`, `splunk`, `elastic`, `kali`; users `labadmin`,
   `labuser`, well-known Windows principals (`SYSTEM`, `LOCAL SERVICE`, `NETWORK SERVICE`,
-  `ANONYMOUS LOGON`, `-`, `<host>$`). (A7) The user that T1136.001 creates is the Atomic test's
+  `ANONYMOUS LOGON`, `-`, `<host>$`, and, Phase 2a deviation 1, accepted: `NT AUTHORITY`,
+  `NT SERVICE`, `BUILTIN`, `WORKGROUP`, `Window Manager`, `Font Driver Host`, `DWM-<n>`,
+  `UMFD-<n>`); the list lives in `sanitize/policy.yaml`. (A7) The user that T1136.001 creates is the Atomic test's
   default user name, added to the allowlist in Phase 3 from the `-ShowDetailsBrief` output.
 - Screenshots: PNG only. The sanitizer drops every chunk except `IHDR`, `PLTE`, `IDAT`, `IEND`,
   `tRNS`, `gAMA`, `cHRM`, `sRGB`, `pHYs` (so no `tEXt`, `zTXt`, `iTXt`, `eXIf`, `tIME`) using the
@@ -502,7 +522,9 @@ Decision: `scripts/gate.py`, adapted from secret-scanner's gate (same structure,
    confirmed from `sigma check --help` in Phase 1; the `sigma` executable is resolved next to the
    gate's interpreter, never from PATH)
 6. `python -m soclab check` (D8 cross-references, D9 drift, Wazuh structure, write-ups, Navigator
-   drift, evidence, hygiene, denylist)
+   drift, evidence, hygiene, denylist; since Phase 2a, deviation 8, accepted: runbook lint, `lab/`
+   template checks including the victim script guards, the word list and `run.yaml.example`,
+   and the sanitizer policy)
 7. `pytest -q -rs --cov --cov-branch --cov-fail-under=85` over `src/soclab` and `scripts`
    (default excludes `slow`; `--full` includes them)
 Reason: content errors and tooling errors fail separately and readably; the content check runs
@@ -580,6 +602,9 @@ timestamps it rewrites to UTC with `Z` and never alters event timestamps otherwi
 (A10) Every UI shows UTC: Kibana advanced setting `dateFormat:tz` = `UTC`, Splunk user time zone
 UTC, Wazuh dashboard time zone UTC; runbook 11 also checks that "Synchronize guest time with
 host" is enabled in VMware Tools for each VM. Screenshots then match the write-up timelines.
+The operating-system time zone of the Linux VMs (Wazuh, Splunk, Elastic, Kali) is UTC too, so the
+Wazuh `jq` time-window filters compare correctly; on the victim it is optional (Phase 2a
+deviation 5, accepted).
 Reason: a timeline across victim, Kali and SIEM is only meaningful if clocks agree.
 
 ### D27. Release
@@ -783,7 +808,8 @@ documented default credentials".
   for the VMnet10 adapter; verification (ping matrix inside the lab; no route out with NAT
   disconnected; A1: TCP connect from Kali to `10.10.56.10:445`).
 - `02-snapshots.md`: D12 names, when to take, when to revert, "export before revert".
-- `03-victim-baseline.md`: rename to `win10-victim`, create `labadmin` and `labuser`, reduce RAM
+- `03-victim-baseline.md`: rename to `win10-victim`, create `labadmin` and `labuser`, remove the
+  original account and its profile (threat model T1; Phase 2a deviation 7, accepted), reduce RAM
   to 4 GB, time sync, `lab/victim/audit-policy.ps1` (Logon, Account Management, Other Object
   Access, Process Creation with command line, Audit Policy Change),
   `lab/victim/powershell-logging.ps1` (script block logging); (A1) the single inbound firewall
@@ -1086,7 +1112,8 @@ Deviations from PLAN.md: <list or "none">
 - 2026-11-11: Phase 2 split into 2a (no lab evidence needed) and 2b (owner lab feedback and the
   exit criteria), owner decision. Phase 1 marked done (owner reported CI run "ci #1" on d8d24ca
   green). Open question on the public author name answered.
-- 2026-11-11, Phase 2a deviations, **awaiting acceptance**: (1) D18 allowlist: the well-known
+- 2026-11-11, Phase 2a deviations, accepted by the owner on 2026-11-11 (D12, D18, D21, D26 and
+  the Phase 2 scope updated, each marked with its deviation number): (1) D18 allowlist: the well-known
   principals also include `NT AUTHORITY`, `NT SERVICE`, `BUILTIN`, `WORKGROUP`, `Window Manager`,
   `Font Driver Host` and the numbered `DWM-<n>` / `UMFD-<n>` session accounts (all in
   `sanitize/policy.yaml`); (2) D18 pseudonyms are numbered per run (`REDACTED_HOST_<n>`,

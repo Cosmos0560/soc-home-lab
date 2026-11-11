@@ -123,6 +123,9 @@ Known gaps: Phase 2 is not done; every owner lab task is pending (sittings 0-9 u
 Deviations from PLAN.md: eight, awaiting acceptance (PLAN.md changelog, "Phase 2a deviations"): wider well-known principal allowlist; numbered pseudonyms and email redaction; concrete run.yaml schema (fieldcheck kind, R-FIELDCHECK run IDs, required checklist items); sanitizer refuses over-limit or unknown input and refuses to write on residue; OS time zone UTC on the Linux VMs; powered-off snapshots and temporary working snapshots; removal of the victim's original account; three new soclab check steps
 ```
 
+Deviations accepted by the owner on 2026-11-11 (PLAN.md D12, D18, D21, D26 and the Phase 2
+scope updated). Phase 2 remains in progress until Phase 2b.
+
 Gate timing (Step 0, Windows, before any Phase 2a change, `--durations 15`): default gate 14.2 s
 (ruff check 0.2, ruff format 0.2, mypy linux 2.1, mypy win32 2.1, sigma check 0.5, soclab check
 0.4, pytest 8.6); full gate 14.3 s (0.2, 0.2, 1.8, 2.0, 0.6, 0.4, pytest 9.2). Slowest test
