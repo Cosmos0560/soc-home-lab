@@ -44,9 +44,9 @@ Do the runbooks in this order. Each one says which snapshot to take at its end.
 
 1. [01 Network](01-network.md): VMnet10, the second NIC on every VM, static addresses, checks.
 2. [02 Snapshots](02-snapshots.md): snapshot names and the revert rules used by every runbook.
-3. 03 Victim baseline (`03-victim-baseline.md`, pending): rename, lab accounts, audit policy, PowerShell
+3. [03 Victim baseline](03-victim-baseline.md): rename, lab accounts, audit policy, PowerShell
    logging, the SMB firewall rule, account lockout; snapshot `S00-clean-os`.
-4. 04 Sysmon (`04-sysmon.md`, pending): Sysmon with the pinned sysmon-modular configuration.
+4. [04 Sysmon](04-sysmon.md): Sysmon with the pinned sysmon-modular configuration.
 5. 05 Elastic VM (`05-elastic-vm.md`, pending): Ubuntu, Docker Engine, Elasticsearch and Kibana with TLS.
 6. 07 Splunk (`07-splunk.md`, pending): rename, clean up, index `soclab`, receiving, add-ons, licence.
 7. 08 Wazuh (`08-wazuh.md`, pending): new passwords, UTC, `logall_json`, where custom rules go.
