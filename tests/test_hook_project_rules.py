@@ -125,3 +125,28 @@ def test_an_email_address_in_a_message_file_is_blocked(tmp_path: Path) -> None:
 
 def test_an_at_sign_without_a_domain_is_not_an_address() -> None:
     assert guard_gate.evaluate("git commit -m 'docs: @pytest.mark.slow and a@b'") == []
+
+
+# Phase 2 runbooks name netexec, Invoke-AtomicTest and docker in prose and code blocks. Working
+# on those files must stay possible; running the programs must stay blocked.
+PHASE2_ALLOWED = [
+    'git commit -m "Add Kali netexec runbook"',
+    'grep -n "Invoke-AtomicTest" docs/lab/09-atomic.md',
+    "python -m pytest -q -k docker",
+    "git log -1 --oneline --grep netexec",
+]
+PHASE2_BLOCKED = {
+    "netexec smb 10.10.56.10": "attack tooling",
+    "docker compose up -d": "`docker`",
+}
+
+
+@pytest.mark.parametrize("command", PHASE2_ALLOWED)
+def test_runbook_work_that_names_attack_tools_is_allowed(command: str) -> None:
+    assert guard_gate.evaluate(command) == []
+
+
+@pytest.mark.parametrize(("command", "fragment"), PHASE2_BLOCKED.items())
+def test_running_the_tools_the_runbooks_name_stays_blocked(command: str, fragment: str) -> None:
+    reasons = guard_gate.evaluate(command)
+    assert any(fragment in reason for reason in reasons), (command, reasons)
