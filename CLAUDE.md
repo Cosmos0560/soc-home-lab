@@ -181,7 +181,15 @@ no `wsl --install`, `--update`, `--unregister`, `--set-version`).
 - Runbook values that are secrets (passwords, API keys, enrollment tokens, Splunk licence) are
   never written in this repository, not even as examples that look real. Templates use the
   literal placeholder `CHANGE_ME`; real values live in the VM's local `.env` or the owner's
-  password manager.
+  password manager. Vendor default credentials (the Wazuh OVA's included) are never written
+  either; runbooks say "the documented default credentials" (PLAN.md A11).
+- No file leaves the victim directly (PLAN.md A5): no shared folders, drag-and-drop, SMB share
+  or SSH server on the victim. Victim telemetry reaches the host only through SIEM exports; the
+  owner writes `run.yaml` on the host with UTC times read from the Atomic execution log on the
+  victim's screen.
+- The lab password for T1110.001 is appended to the Kali copy of `lab/kali/wordlist.txt` by the
+  owner at run time and never committed (PLAN.md A2). The Splunk VM's old name lives only in
+  `.local/denylist.txt`, never in the repository (PLAN.md A9).
 
 ## 6. Content invariants (each enforced by `python -m soclab check` and a named test)
 
@@ -272,3 +280,8 @@ PLAN.md D7, or Linux and macOS victims. If something seems needed, propose it; d
   `pyproject.toml`) or a lab version the owner recorded in `docs/lab/versions.md`.
 - Runbook commands are copied into docs exactly as the owner ran them; when the owner reports a
   change, the runbook is updated in the same phase.
+- Runbooks (PLAN.md A11; checked by the runbook lint): every fenced block carries a
+  `Runs on:` label; every runbook ends with a "Sources to check" list of official documentation
+  URLs; every command whose syntax depends on a product version is marked `VERIFY:` with what the
+  owner should compare it against, because Claude cannot read vendor documentation.
+- Every SIEM UI is set to UTC (PLAN.md A10), so screenshots match the write-up timelines.

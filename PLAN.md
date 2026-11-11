@@ -1,6 +1,7 @@
 # PLAN.md - soc-home-lab
 
-Status: approved by the owner on 2026-11-11. Phase 1 in progress.
+Status: approved by the owner on 2026-11-11; owner amendments A1-A12 accepted on 2026-11-11.
+Phase 1 done. Phase 2 in progress (split into 2a and 2b, see Phase 2).
 
 A detection-as-code repository for SOC L1 hiring managers. For each technique: one attack (an
 Atomic Red Team test, or one documented Kali procedure) -> one Sigma rule (sometimes two) ->
@@ -29,7 +30,9 @@ them into committed evidence.
 ## 0. Decisions
 
 All decisions D1-D27 were **approved** by the owner on 2026-11-11. Package versions were read
-from the PyPI JSON API on 2026-11-11.
+from the PyPI JSON API on 2026-11-11. The owner's amendments A1-A12 (after an advisor review of
+the plan) were accepted on 2026-11-11 and are written into the decisions below, each marked with
+its amendment number.
 
 ### D1. Repository shape: content repo with a small typed Python tool
 
@@ -152,14 +155,22 @@ Why each (interview angle):
    (3 = network), status and sub-status codes, source IP pivots, and thresholds. It is the only
    multi-event (correlation) detection, so it tests what each SIEM can express. Atomic Red Team's
    T1110.001 Windows tests run on the target itself or need Active Directory, so the procedure is
-   a documented Kali command (`netexec smb` with a ten-word list against a lab-only local
-   account). hydra is rejected because its SMB module speaks SMBv1, which Windows 10 disables.
+   a documented Kali command (`netexec smb` with netexec's local-account authentication option
+   against a lab-only local account). hydra is rejected because its SMB module speaks SMBv1,
+   which Windows 10 disables. (A2) The burst rule needs at least 10 failures per source IP in
+   5 minutes, and a ten-word list that contains the password produces at most 9, so
+   `lab/kali/wordlist.txt` holds 20 generic words; the owner appends the lab password as the
+   last line at run time (never committed); `run.yaml` records the number of failed attempts
+   in each run.
 2. T1059.001: "what does `-EncodedCommand` mean and how do you decode it" is a standard question.
    Sysmon event 1 and PowerShell 4104 script block logging. Chosen test: the encoded-command test
    (built-ins only). Tests that download tools (Mimikatz-based ones) are excluded.
 3. T1136.001: the simplest persistence signal (4720 plus `net user /add`). It is the end-to-end
    smoke test in Phase 3 because it should be detected everywhere; if it is not, the pipeline is
-   wrong, not the SIEM.
+   wrong, not the SIEM. (A7) The run uses the Atomic test's default user name and password
+   (public values in the atomics repository), not an invented account; Phase 3 adds that user
+   name to the lab allowlist, taken from the `-ShowDetailsBrief` output, and the write-up states
+   that the password visible in the command line is the public Atomic default.
 4. T1547.001: registry persistence via Sysmon event 13; tests that registry events are mapped
    correctly in each SIEM (they often are not). Chosen test: the `reg add ...\Run` test
    (built-ins only).
@@ -173,7 +184,10 @@ Why each (interview angle):
 7. T1070.001: the required log-tampering technique. Security 1102 and System 104 plus
    `wevtutil cl`. Interesting for the write-up because the events shipped before the clear are
    still in the SIEM: "what does the SIEM still know after the attacker wiped the host".
-   Chosen test: the `wevtutil cl` test (built-ins only).
+   Chosen test: the `wevtutil cl` test (built-ins only). (A6) That test clears only the log
+   named in its input argument, so one run invokes it twice through `-InputArgs`: once for
+   Security (1102) and once for System (104), so both rules can match. The exact argument name
+   comes from the owner's `-ShowDetailsBrief` output in Phase 3, never from memory.
 
 Test names above are descriptions. The exact test numbers, names and `auto_generated_guid`s are
 taken in Phase 3 from the owner's `Invoke-AtomicTest <T> -ShowDetailsBrief` output on the pinned
@@ -252,7 +266,17 @@ an update window. Addresses: victim `10.10.56.10`, Wazuh `10.10.56.20`, Splunk `
 Elastic `10.10.56.40`, Kali `10.10.56.50`. Neutral hostnames: `win10-victim`, `wazuh`,
 `splunk`, `elastic`, `kali`. Agents always point at the SIEM's VMnet10 address.
 The host's Windows firewall treats the VMnet10 adapter as a Public network (no inbound). The
-owner uses the host browser for SIEM UIs and `scp` from the host to fetch exports.
+owner uses the host browser for SIEM UIs and `scp` from the host to fetch exports from the SIEM
+VMs (never from the victim, A5).
+(A1) The victim also classifies VMnet10 (no gateway) as an unidentified network on the Public
+profile, where inbound SMB is blocked, so netexec would get no connection and no 4625 would ever
+exist. The victim baseline adds exactly one inbound firewall rule, on the victim only: TCP 445,
+remote address `10.10.56.50` only, Public profile. Verification is a TCP connect check from Kali
+to `10.10.56.10:445` (runbooks 01 and 03).
+(A9) The Splunk VM already exists from an earlier course. Its VM display name and hostname are
+renamed to `splunk`; every search and screenshot uses only the `soclab` index; apps and indexes
+this project does not need are listed, then disabled or removed. The owner adds the old VM name to
+`.local/denylist.txt`; it is never written into the repository (runbook 07).
 Reason: attack runs never have a route to the internet or the home LAN; the second NIC means
 addresses never change when switching between update and attack mode, so agent configurations
 stay valid. The host adapter keeps evidence transfer simple without shared folders or
@@ -318,7 +342,8 @@ template following Elastic's documented compose pattern:
   and sets the `kibana_system` password;
 - Elasticsearch: `discovery.type=single-node`, `xpack.security.enabled=true`, HTTP and
   transport TLS on, `xpack.license.self_generated.type=basic`, heap 2 GB, `mem_limit: 4g`,
-  `bootstrap.memory_lock=true`;
+  `bootstrap.memory_lock=true` with `ulimits.memlock` soft and hard set to -1 (A12: memory
+  locking fails without it; the compose template test checks both);
 - Kibana: TLS on with a certificate from the same CA, `xpack.encryptedSavedObjects.encryptionKey`
   set (the detection engine needs it), `mem_limit: 2g`;
 - every published port is `${LAB_IP}:<port>:<port>` (9200, 5601), never `0.0.0.0`; Docker's
@@ -344,9 +369,10 @@ what employers run).
 
 Decision: Wazuh agent 4.14.7 (equal to the manager), Splunk Universal Forwarder (version
 recorded), Elastic Agent (same as the stack). All three installed in `S10-telemetry` with
-services set to Manual; the run checklist starts exactly one. Collected channels for every agent:
-Security, System, `Microsoft-Windows-Sysmon/Operational`,
-`Microsoft-Windows-PowerShell/Operational`. Splunk: index `soclab`, `renderXml = true`, Splunk
+services set to Manual; the run checklist starts exactly one. Collected channels for every agent
+(five): Security, System, `Microsoft-Windows-Sysmon/Operational`,
+`Microsoft-Windows-PowerShell/Operational` and (A4) `Microsoft-Windows-Windows Defender/Operational`,
+so the Defender-on run's 1116/1117 events reach the SIEM like every other event. Splunk: index `soclab`, `renderXml = true`, Splunk
 Add-on for Microsoft Windows and Splunk Add-on for Sysmon on the Splunk VM (from Splunkbase, by
 the owner). Wazuh: `<localfile>` entries for the Sysmon and PowerShell channels; on the manager,
 `<logall_json>yes</logall_json>` during runs so `archives.json` shows events that arrived but
@@ -363,7 +389,8 @@ the only way), a Defender path exclusion for `C:\AtomicRedTeam`, and real-time p
 `Set-MpPreference` in `lab/victim/defender-lab-mode.ps1`. Every revert restores this state; the
 host's Defender is never touched. Extra run for T1003.001: once from a snapshot with real-time
 protection on, recording Defender's own events (Microsoft-Windows-Windows Defender/Operational
-1116/1117) as `prevented`, because "the EDR stopped it" is a real L1 outcome.
+1116/1117) as `prevented`, because "the EDR stopped it" is a real L1 outcome. Those events reach
+the SIEM through the agents' fifth channel (A4, D15), so they are exported like any other event.
 Reason: the goal is to test SIEM detection, which needs the technique to execute; the Defender-on
 run keeps the story honest.
 Rejected: Defender fully on for all runs (most credential and persistence tests are blocked, so
@@ -379,7 +406,9 @@ tests, then disconnect NAT and take `S20-atomic-ready`. Runs use `-TestGuids <gu
 numbers, which shift), `-ExecutionLogPath` into a run folder, then `-Cleanup`. All seven
 procedures run offline. Only the owner runs these, only inside the victim.
 Reason: pinning the atomics commit and selecting by GUID make the run reproducible; the execution
-log gives an exact UTC start time for the timeline.
+log gives an exact UTC start time for the timeline. (A5) The execution log never leaves the
+victim: the owner reads its UTC times on the victim's screen (runbook 11 gives the command that
+displays it) and cross-checks them against the SIEM event timestamps.
 Rejected: the `install-atomicredteam.ps1` one-liner straight from the internet (unpinned); running
 from the host (machine rule).
 
@@ -388,7 +417,12 @@ from the host (machine rule).
 Decision:
 - `inbox/<technique-key>/<siem>/` (git-ignored): raw exports and screenshots from the owner, plus
   `run.yaml` from `lab/run.yaml.example` (run ID `R-<technique>-<siem>-<YYYYMMDDTHHMMZ>`, UTC
-  start and end, Atomic GUID, agent, outcome as observed, notes).
+  start and end, Atomic GUID, agent, outcome as observed, failed attempts for T1110.001 (A2),
+  notes).
+- (A5) No file leaves the victim directly: no shared folders, no drag-and-drop, no SMB share, no
+  SSH server on the victim. Victim telemetry reaches the host only through SIEM exports. The
+  owner writes `run.yaml` on the host; its UTC start and end come from the Atomic execution log
+  read on the victim's screen, cross-checked against the SIEM event timestamps.
 - `python -m soclab sanitize` writes `evidence/<technique-key>/<siem>/`: `events.jsonl` (raw
   telemetry), `alerts.jsonl` (rule hits), `run.yaml`, and screenshots `NN-<slug>.png`.
 - Policy in `sanitize/policy.yaml` (committed, reviewed): per-SIEM fields to drop (agent IDs,
@@ -399,9 +433,13 @@ Decision:
   not in the lab allowlist to `REDACTED_USER`, every term of the local denylist to
   `REDACTED_TERM`); consistent pseudonyms within a run, so correlation still reads; deterministic
   output (sorted keys, LF).
+- (A8) Address policy: kept as-is are `127.0.0.0/8`, `::1`, `0.0.0.0`, `::` and the `-`
+  placeholder (they identify nothing). IPv6 link-local `fe80::/10` is redacted, because it can
+  embed a MAC address. Tests cover every one of these cases.
 - Lab allowlist: hosts `win10-victim`, `wazuh`, `splunk`, `elastic`, `kali`; users `labadmin`,
-  `labuser`, `labtemp` (the account T1136.001 creates), well-known Windows principals (`SYSTEM`,
-  `LOCAL SERVICE`, `NETWORK SERVICE`, `ANONYMOUS LOGON`, `-`, `<host>$`).
+  `labuser`, well-known Windows principals (`SYSTEM`, `LOCAL SERVICE`, `NETWORK SERVICE`,
+  `ANONYMOUS LOGON`, `-`, `<host>$`). (A7) The user that T1136.001 creates is the Atomic test's
+  default user name, added to the allowlist in Phase 3 from the `-ShowDetailsBrief` output.
 - Screenshots: PNG only. The sanitizer drops every chunk except `IHDR`, `PLTE`, `IDAT`, `IEND`,
   `tRNS`, `gAMA`, `cHRM`, `sRGB`, `pHYs` (so no `tEXt`, `zTXt`, `iTXt`, `eXIf`, `tIME`) using the
   standard library, and the check refuses any PNG with other chunks. Redaction of pixels is the
@@ -539,6 +577,9 @@ this session's network rule).
 Decision: every lab VM keeps VMware Tools periodic time synchronisation with the host (there is
 no NTP in the isolated network). `run.yaml` and write-ups use UTC only; the sanitizer converts
 timestamps it rewrites to UTC with `Z` and never alters event timestamps otherwise.
+(A10) Every UI shows UTC: Kibana advanced setting `dateFormat:tz` = `UTC`, Splunk user time zone
+UTC, Wazuh dashboard time zone UTC; runbook 11 also checks that "Synchronize guest time with
+host" is enabled in VMware Tools for each VM. Screenshots then match the write-up timelines.
 Reason: a timeline across victim, Kali and SIEM is only meaningful if clocks agree.
 
 ### D27. Release
@@ -670,8 +711,9 @@ Scenario loop (per SIEM batch, to save SIEM boot time):
 1. Power on the SIEM (revert to `SIEM-ready` if a previous batch left data you do not want).
 2. For each technique: revert the victim to `S20-atomic-ready`; power on; start this SIEM's
    agent only; confirm the agent is connected; tick "NAT disconnected"; run the procedure;
-   wait for ingestion; check the rule; export events and alerts; take screenshots; fill
-   `run.yaml`; copy everything to `inbox/<technique>/<siem>/` on the host; power the victim off.
+   wait for ingestion; check the rule; export events and alerts from the SIEM (host browser or
+   `scp` from the SIEM VM, never from the victim, A5); take screenshots; write `run.yaml` on the
+   host into `inbox/<technique>/<siem>/`; power the victim off.
 3. Power the SIEM off. Next SIEM.
 
 ---
@@ -722,19 +764,32 @@ Deviations from PLAN.md: <list or "none">
 
 ### Phase 2: lab runbooks and configuration templates
 
+Split (owner decision, 2026-11-11): Phase 2a is everything that needs no lab evidence (the A1-A12
+amendments, runbooks 00-11, `lab/` templates, the `versions.md` skeleton, tests, and the minimal
+sanitizer slice tested only on synthetic fixtures). Phase 2b is the owner's lab feedback, runbook
+fixes, `versions.md` values, the field-check exports sanitized into `evidence/_fieldcheck/`, and
+the exit criteria below. Phase 2 is reported done only at the end of 2b.
+
 Scope: runbooks in `docs/lab/` (every command block labelled "Runs on: host | victim | Kali |
-Wazuh VM | Splunk VM | Elastic VM"):
+Wazuh VM | Splunk VM | Elastic VM"). (A11) Claude cannot read vendor documentation, so every
+runbook ends with a "Sources to check" list of official documentation URLs; every command whose
+syntax depends on a product version is marked `VERIFY:` with what the owner should compare it
+against; vendor default credentials (the Wazuh OVA's included) are never written, only "the
+documented default credentials".
 - `00-overview.md`: topology, IP plan, memory, the scenario loop, and the order to do things.
 - `01-network.md`: create VMnet10 in the Virtual Network Editor (host-only, DHCP off,
   10.10.56.0/24, host adapter on); add NIC 1 on VMnet10 and keep NIC 2 NAT on every VM; static
   addresses (Windows `New-NetIPAddress`, Ubuntu netplan, Wazuh OVA, Kali); host firewall profile
   for the VMnet10 adapter; verification (ping matrix inside the lab; no route out with NAT
-  disconnected).
+  disconnected; A1: TCP connect from Kali to `10.10.56.10:445`).
 - `02-snapshots.md`: D12 names, when to take, when to revert, "export before revert".
 - `03-victim-baseline.md`: rename to `win10-victim`, create `labadmin` and `labuser`, reduce RAM
   to 4 GB, time sync, `lab/victim/audit-policy.ps1` (Logon, Account Management, Other Object
   Access, Process Creation with command line, Audit Policy Change),
-  `lab/victim/powershell-logging.ps1` (script block logging).
+  `lab/victim/powershell-logging.ps1` (script block logging); (A1) the single inbound firewall
+  rule TCP 445 from `10.10.56.50` on the Public profile; (A3) account lockout set explicitly with
+  `net accounts /lockoutthreshold:0` so repeated brute-force runs cannot lock `labuser`, its
+  output recorded in `versions.md` (the README Limitations section states this setting).
 - `04-sysmon.md`: D13, with the licence check steps and the sha256 to record.
 - `05-elastic-vm.md`: create the VM, Docker Engine, `vm.max_map_count`, copy `lab/elastic/`,
   fill `.env`, `docker compose up -d`, check health, create the Agent API key, install
@@ -742,13 +797,19 @@ Wazuh VM | Splunk VM | Elastic VM"):
 - `06-agents.md`: Wazuh agent 4.14.7 (enrollment, localfile entries), Splunk UF (outputs to
   `10.10.56.30:9997`, `lab/splunk/inputs.conf`), Elastic Agent standalone (`elastic-agent.yml`
   from the template, CA, API key); set all three services to Manual; how to start exactly one.
-- `07-splunk.md`: index `soclab`, receiving port, the two add-ons, licence type check (R3).
+- `07-splunk.md`: (A9) rename the existing VM's display name and hostname to `splunk`, list then
+  disable or remove apps and indexes this project does not need, old VM name into the local
+  denylist; index `soclab` (the only index in searches and screenshots), receiving port, the two
+  add-ons, licence type check (R3).
 - `08-wazuh.md`: change the OVA's default passwords first, `logall_json`, where custom rules go,
   `wazuh-analysisd -t`, restart, how to read `alerts.json` and `archives.json`.
 - `09-atomic.md`: D17 and D16 step by step; `S20-atomic-ready`.
-- `10-kali.md`: RAM to 2 GB, netexec present, the ten-word list in `lab/kali/wordlist.txt`
-  (generic words, the lab password placed in it at run time by the owner, not in Git).
-- `11-run-and-export.md`: the per-run checklist; export recipes per SIEM (Splunk: search with the
+- `10-kali.md`: RAM to 2 GB, netexec present, the 20-word list in `lab/kali/wordlist.txt` (A2:
+  generic words; the owner appends the lab password as the last line at run time, never in Git;
+  netexec's local-account authentication option).
+- `11-run-and-export.md`: the per-run checklist (A5: nothing leaves the victim directly; UTC
+  times read from the Atomic execution log on the victim's screen; A10: every UI in UTC and
+  VMware Tools time sync checked); export recipes per SIEM (Splunk: search with the
   run window, Export as JSON; Elastic: Dev Tools `_search` with the Lucene query in
   `query_string` and the run window, save the response, plus the alerts index; Wazuh: `jq`
   filter on `alerts.json` and `archives.json` for the run window, `scp` to the host); screenshot
@@ -756,12 +817,13 @@ Wazuh VM | Splunk VM | Elastic VM"):
   `inbox/` layout; `run.yaml` fields.
 - `versions.md`: table the owner fills (Windows build, Sysmon and config commit, agent versions,
   Splunk, Wazuh, Elastic `STACK_VERSION` and image digests, Kali, netexec, Invoke-AtomicRedTeam,
-  atomics commit, VMware Workstation).
-Templates in `lab/` (D14, D15, D16) and `lab/run.yaml.example`.
+  atomics commit, VMware Workstation, A3: the victim's `net accounts` output).
+Templates in `lab/` (D14, D15, D16), `lab/kali/wordlist.txt` (A2) and `lab/run.yaml.example`.
 Tests: compose template: every port mapping starts with `${LAB_IP}:`; security and both TLS
-settings on; `ES_JAVA_OPTS` has equal `-Xms`/`-Xmx` no larger than half of `mem_limit`; images
-use `${STACK_VERSION}`; `.env.example` secret keys are exactly `CHANGE_ME`. Splunk `inputs.conf`
-has the four channels, `renderXml = true`, `index = soclab`. Wazuh snippets are well-formed XML.
+settings on; `ES_JAVA_OPTS` has equal `-Xms`/`-Xmx` no larger than half of `mem_limit`; (A12)
+Elasticsearch `ulimits.memlock` soft and hard are -1; images use `${STACK_VERSION}`;
+`.env.example` secret keys are exactly `CHANGE_ME`. Splunk `inputs.conf` has the five channels
+(A4), `renderXml = true`, `index = soclab`. Wazuh snippets are well-formed XML.
 Runbook lint: every fenced block has a "Runs on:" label, every runbook is linked from
 `00-overview.md`, every `lab/` file is referenced by a runbook. `run.yaml.example` loads with the
 run schema.
@@ -805,7 +867,7 @@ Scope:
   experimental`):
   - `t1110_001_failed_network_logon.yml` (Security 4625, LogonType 3) and
     `t1110_001_failed_network_logon_burst.yml` (correlation `event_count` >= 10 per source IP
-    in 5 minutes);
+    in 5 minutes; the A2 procedure produces 20 failures per run);
   - `t1059_001_powershell_encoded_command.yml` (process creation);
   - `t1136_001_local_account_created.yml` (Security 4720) and
     `t1136_001_net_user_add.yml` (process creation);
@@ -826,7 +888,10 @@ Scope:
   force rule uses `frequency`, `timeframe` and `same_field` on the source address.
 - Mapping entries for all seven techniques with outcomes `not-run`; procedure runbooks
   `docs/lab/procedures/<technique>.md` with the exact commands and the Atomic GUIDs from the
-  owner's `-ShowDetailsBrief` output.
+  owner's `-ShowDetailsBrief` output. (A6) The T1070.001 procedure invokes the chosen test twice
+  through `-InputArgs` (Security, then System), with the argument name from that output. (A7)
+  The T1136.001 procedure uses the Atomic default user name and password; that user name is
+  added to the lab allowlist from that output.
 - `docs/incidents/TEMPLATE.md`.
 Tests: drift (regenerate equals committed; manifest version mismatch fails; a changed rule without
 regeneration fails); `unsupported` is recorded, not raised; Sigma metadata checks (missing tag,
@@ -904,8 +969,10 @@ Tests: brute-force specific checks (the manual threshold step is documented in t
 a conversion is `unsupported`); any new sanitizer case found in these exports (netexec output, if
 used, is never committed raw).
 Owner lab tasks (9 runs + 1 Defender-on run):
-- [ ] T1110.001: Kali powered on from `K10-ready`; set `labuser`'s password to a value from the
-      wordlist inside the victim; run the netexec command from the procedure; per SIEM.
+- [ ] T1110.001: Kali powered on from `K10-ready`; append the lab password of `labuser` as the
+      last line of the wordlist copy on Kali (A2, never committed); run the netexec command from
+      the procedure (local-account authentication); record the number of failed attempts in
+      `run.yaml`; per SIEM.
 - [ ] T1003.001: per SIEM, then once more on any one SIEM from a Defender-on state (procedure
       gives the steps); export Defender Operational events too.
 - [ ] T1070.001: per SIEM; export what the SIEM holds for the run window before and after the
@@ -930,7 +997,7 @@ is in three sentences, the generated parity matrix (drift-checked block), how on
 flows from attack to write-up (T1059.001 as the walk-through), lab design summary, how to
 reproduce (links to runbooks), claim-to-evidence table (every row names an existing test node,
 evidence file or write-up; checked), Limitations (lab scale, single victim, licence limits,
-manual threshold steps, pixel review); CHANGELOG 1.0.0; final hygiene sweep;
+manual threshold steps, pixel review, A3: account lockout disabled on the victim); CHANGELOG 1.0.0; final hygiene sweep;
 `pip-audit` on the venv (PyPI vulnerability service), findings reported.
 Tests: navigator (score per outcome mix, colours, comments, drift); README block drift; claim
 table references exist.
@@ -976,7 +1043,8 @@ Deviations from PLAN.md: <list or "none">
   backend probably can (to be proven by the conversion). Mitigation: D4, D5, `unsupported` is a
   recorded outcome.
 - R3 Splunk licence: Free has no scheduled alerts. Open question for the owner: which licence
-  does the Splunk VM have (trial, Free, Developer)? The write-ups state it.
+  does the Splunk VM have (trial, Free, Developer)? Not checked yet (2026-11-11); runbook 07
+  tells the owner how to check it. The write-ups state it.
 - R4 Wazuh testing: `wazuh-logtest` is awkward for Windows eventchannel events; behavioural
   proof is the live run, structural proof is in CI. Stated in the README limitations.
 - R5 Secret-scanner false positives on rule UUIDs or IOC hashes. Mitigation: D23 reviewed baseline.
@@ -988,8 +1056,8 @@ Deviations from PLAN.md: <list or "none">
 - R9 Tamper Protection can only be turned off in the GUI; the runbook says so.
 - R10 Clock skew: VMware Tools time sync (D26); the timeline check catches gross skew.
 - R11 Toolchain upgrade to pySigma 2.x when the Elastic backend allows it (D3 upgrade rule).
-- Open question: the owner's public name for Sigma `author` and `pyproject.toml` (as in the
-  previous projects); confirm in Phase 1.
+- Answered 2026-11-11: the owner's public name for Sigma `author` and `pyproject.toml` `authors`
+  is "Otabek Yakubov" (name only, no email).
 - Open question: is Kali needed for anything beyond T1110.001? Plan says no.
 
 ---
@@ -1009,3 +1077,8 @@ Deviations from PLAN.md: <list or "none">
   the built-in `Default` profile name; (3) the secret-assignment check runs on configuration-like
   files and Markdown, not on Python source (where the right-hand side is code; the format
   patterns still apply to every file).
+- 2026-11-11: owner amendments A1-A12 after plan review, accepted (D7, D10, D14, D15, D16, D17,
+  D18, D26, Phases 2, 3, 5 and 6 updated; each change is marked with its amendment number).
+- 2026-11-11: Phase 2 split into 2a (no lab evidence needed) and 2b (owner lab feedback and the
+  exit criteria), owner decision. Phase 1 marked done (owner reported CI run "ci #1" on d8d24ca
+  green). Open question on the public author name answered.

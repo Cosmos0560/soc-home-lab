@@ -13,3 +13,7 @@ Deviations from PLAN.md: three, awaiting acceptance (PLAN.md changelog): extra b
 ```
 
 Deviations accepted by the owner on 2026-11-11 (PLAN.md D19 and D22 updated).
+
+Exit criterion "owner reports CI result" met (reported 2026-11-11): Phase 1 commits 76aa202,
+710ed70 and d8d24ca pushed to the private GitHub repository; run "ci #1" on d8d24ca green, workflow
+wall time 1m 41s. **Phase 1: done.**
