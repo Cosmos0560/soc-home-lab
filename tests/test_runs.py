@@ -1,5 +1,5 @@
-"""The run schema (PLAN.md D18, A2, A5, A10): `lab/run.yaml.example` loads, every rule refuses a
-broken record, and no message repeats a value from the record."""
+"""The run schema (PLAN.md D18, A2, A5, A10, A13): `lab/run.yaml.example` loads, every rule
+refuses a broken record, and no message repeats a value from the record."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from soclab.runs import (
     CHECKLIST_KEYS,
     RunKind,
     RunSchemaError,
+    SplunkLicence,
     TimeSource,
     dump_run,
     parse_run,
@@ -38,6 +39,7 @@ def atomic_run() -> dict[str, Any]:
         technique="T1059.001",
         siem="splunk",
         agent="splunk-uf",
+        siem_licence="enterprise-trial",
         procedure={"kind": "atomic", "atomic_guid": GUID, "runs_on": "victim"},
         start_utc="2026-11-12T09:30:15Z",
         end_utc="2026-11-12T09:41:00Z",
@@ -56,6 +58,7 @@ def brute_force_run() -> dict[str, Any]:
         technique="T1110.001",
         siem="wazuh",
         agent="wazuh-agent",
+        siem_licence=None,
         procedure={"kind": "manual", "atomic_guid": None, "runs_on": "kali"},
         start_utc="2026-11-13T10:00:00Z",
         end_utc="2026-11-13T10:02:00Z",
@@ -109,6 +112,25 @@ def test_a_defender_on_run_may_be_prevented() -> None:
     data["checklist"]["defender_lab_mode"] = False
     data["outcome_observed"] = "prevented"
     assert parse_run(yaml.safe_dump(data)).outcome_observed is Outcome.PREVENTED
+
+
+@pytest.mark.parametrize("licence", list(SplunkLicence))
+def test_a_splunk_run_records_its_licence(licence: SplunkLicence) -> None:
+    data = change(atomic_run(), siem_licence=licence.value)
+    assert parse_run(yaml.safe_dump(data)).siem_licence is licence
+
+
+@pytest.mark.parametrize("leave_out", [False, True])
+def test_the_licence_is_optional_outside_splunk(leave_out: bool) -> None:
+    data = brute_force_run()
+    if leave_out:
+        del data["siem_licence"]
+    assert parse_run(yaml.safe_dump(data)).siem_licence is None
+
+
+@pytest.mark.reads_repository
+def test_the_example_shows_the_licence_field() -> None:
+    assert "siem_licence: null" in EXAMPLE
 
 
 def test_dump_is_deterministic_and_round_trips() -> None:
@@ -222,6 +244,26 @@ def test_technique_run_rules(values: dict[str, Any], expected: str) -> None:
     assert found[0].startswith(expected), found
 
 
+@pytest.mark.parametrize("licence", [None, "developer", "Free", 3])
+@pytest.mark.parametrize("leave_out", [False, True])
+def test_a_splunk_run_needs_a_known_licence(licence: object, leave_out: bool) -> None:
+    data = change(atomic_run(), siem_licence=licence)
+    if leave_out:
+        del data["siem_licence"]
+    expected = (
+        "`siem_licence` must be one of: enterprise-trial, free (required for a Splunk run, A13)",
+    )
+    assert problems(data) == expected
+
+
+@pytest.mark.parametrize("siem", ["wazuh", "elastic"])
+def test_a_licence_outside_splunk_is_refused(siem: str) -> None:
+    agent = {"wazuh": "wazuh-agent", "elastic": "elastic-agent"}[siem]
+    data = change(brute_force_run(), siem=siem, agent=agent, siem_licence="free")
+    data["run_id"] = f"R-T1110.001-{siem}-20261113T1000Z"
+    assert problems(data) == ("`siem_licence` must be null or left out unless `siem` is splunk",)
+
+
 def test_an_unquoted_time_is_refused_with_a_hint() -> None:
     text = yaml.safe_dump(atomic_run()).replace("'2026-11-12T09:30:15Z'", "2026-11-12T09:30:15Z")
     with pytest.raises(RunSchemaError) as caught:
@@ -275,6 +317,7 @@ def test_messages_never_contain_planted_values() -> None:
         technique=planted,
         technique_key=planted,
         siem=planted,
+        siem_licence=planted,
         agent=planted,
         time_source=planted,
         start_utc=planted,

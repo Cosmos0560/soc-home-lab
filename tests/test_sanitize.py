@@ -317,10 +317,12 @@ def test_a_rerun_replaces_its_own_files_and_keeps_other_entries(tmp_path: Path) 
 
 def run_for(siem: str) -> str:
     agents = {"wazuh": "wazuh-agent", "splunk": "splunk-uf", "elastic": "elastic-agent"}
+    licence = "free" if siem == "splunk" else "null"  # a Splunk run must name its licence (A13)
     return (
         RUN_EXAMPLE.replace("R-FIELDCHECK-wazuh-", f"R-FIELDCHECK-{siem}-")
         .replace("siem: wazuh", f"siem: {siem}")
         .replace("agent: wazuh-agent", f"agent: {agents[siem]}")
+        .replace("siem_licence: null", f"siem_licence: {licence}")
     )
 
 

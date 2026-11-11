@@ -19,7 +19,9 @@ addresses:
 
 allow:
   hosts: [win10-victim, wazuh, splunk, elastic, kali]
-  users: [labadmin, labuser]
+  # hasker is the lab-only Linux account on the Splunk and Elastic VMs (A16). The Wazuh VM's and
+  # Kali's login names are added in Phase 2b, once the owner has reported them.
+  users: [labadmin, labuser, hasker]
   # Well-known Windows principals and the authorities they belong to; they identify nobody.
   principals:
     - SYSTEM
