@@ -47,7 +47,7 @@ Do the runbooks in this order. Each one says which snapshot to take at its end.
 3. [03 Victim baseline](03-victim-baseline.md): rename, lab accounts, audit policy, PowerShell
    logging, the SMB firewall rule, account lockout; snapshot `S00-clean-os`.
 4. [04 Sysmon](04-sysmon.md): Sysmon with the pinned sysmon-modular configuration.
-5. 05 Elastic VM (`05-elastic-vm.md`, pending): Ubuntu, Docker Engine, Elasticsearch and Kibana with TLS.
+5. [05 Elastic VM](05-elastic-vm.md): Ubuntu, Docker Engine, Elasticsearch and Kibana with TLS.
 6. 07 Splunk (`07-splunk.md`, pending): rename, clean up, index `soclab`, receiving, add-ons, licence.
 7. 08 Wazuh (`08-wazuh.md`, pending): new passwords, UTC, `logall_json`, where custom rules go.
 8. 06 Agents (`06-agents.md`, pending): Wazuh agent, Splunk Universal Forwarder and Elastic Agent on the

@@ -27,11 +27,19 @@ OVERVIEW = "# Overview\n\n## Sources to check\n\n- Docs: https://docs.example.or
 
 
 def clean_files() -> dict[str, str | bytes]:
-    """The smallest repository that passes every check."""
+    """The smallest repository that passes every check: this repository's lab/ templates and an
+    overview runbook that names each of them."""
+    lab: dict[str, str | bytes] = {
+        path.relative_to(PROJECT_ROOT).as_posix(): path.read_bytes()
+        for path in sorted((PROJECT_ROOT / "lab").rglob("*"))
+        if path.is_file()
+    }
+    overview = OVERVIEW.replace("\n\n## Sources", "\n\n" + " ".join(lab) + "\n\n## Sources")
     return {
         "mapping/mapping.yaml": MAPPING,
-        "docs/lab/00-overview.md": OVERVIEW,
+        "docs/lab/00-overview.md": overview,
         "README.md": "hi\n",
+        **lab,
     }
 
 
