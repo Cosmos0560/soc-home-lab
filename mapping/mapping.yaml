@@ -1,0 +1,9 @@
+# Single source of truth (PLAN.md D8): technique -> procedure -> rules -> evidence -> write-up.
+# Checked by `python -m soclab check`. Entries arrive in Phase 3.
+schema: 1
+attack:
+  domain: enterprise-attack
+  version: null  # confirmed by the owner in Phase 6
+atomics:
+  commit: null  # the owner's pinned atomic-red-team commit, Phase 3
+techniques: []

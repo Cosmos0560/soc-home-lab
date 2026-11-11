@@ -1,0 +1,45 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Tool caches and output
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+
+# Local logs written by scripts/gate.py --log
+*.gate.log
+gate.log
+
+# Claude Code local state (the shared hook config .claude/settings.json is tracked)
+.claude/settings.local.json
+
+# Raw lab exports: sanitized copies go to evidence/ (PLAN.md D18)
+inbox/
+
+# Local-only files; .local/ is also listed in .git/info/exclude (PLAN.md D19)
+.local/
+
+# Never track key material, dumps or environment files (templates are named *.example)
+*.key
+*.pem
+*.p12
+*.pfx
+*.keystore
+*.jks
+*.dmp
+id_rsa*
+id_ed25519*
+client.keys
+.env
+.env.*
+!.env.example

@@ -1,0 +1,68 @@
+"""Command line: `python -m soclab {check,convert,sanitize,navigator,report}`."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from collections.abc import Sequence
+from pathlib import Path
+from typing import TextIO
+
+from soclab import __version__
+from soclab.check import run_checks
+from soclab.repo import RepositoryError
+
+EXIT_OK = 0
+EXIT_FINDINGS = 1
+EXIT_USAGE = 2
+
+# Subcommands planned for later phases (PLAN.md section 4); each refuses until it exists.
+LATER = {
+    "convert": "Phase 3",
+    "sanitize": "Phase 2",
+    "navigator": "Phase 6",
+    "report": "Phase 4",
+}
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="soclab", description=__doc__)
+    parser.add_argument("--version", action="version", version=f"soclab {__version__}")
+    commands = parser.add_subparsers(dest="command", required=True)
+    check = commands.add_parser("check", help="run every content, drift and hygiene check")
+    check.add_argument("--root", type=Path, default=Path(), help="repository root (default: .)")
+    for name, phase in LATER.items():
+        commands.add_parser(name, help=f"not implemented yet ({phase})")
+    return parser
+
+
+def _check(root: Path, out: TextIO, err: TextIO) -> int:
+    try:
+        results = run_checks(root)
+    except RepositoryError as error:
+        print(f"soclab check: {error}", file=err)
+        return EXIT_USAGE
+    total = 0
+    for name, findings in results:
+        for finding in findings:
+            print(finding.render(), file=out)
+        status = "ok" if not findings else f"{len(findings)} finding(s)"
+        print(f"== {name}: {status}", file=out)
+        total += len(findings)
+    print(f"soclab check: {'PASSED' if total == 0 else f'FAILED ({total} findings)'}", file=out)
+    return EXIT_OK if total == 0 else EXIT_FINDINGS
+
+
+def main(
+    argv: Sequence[str] | None = None, *, out: TextIO | None = None, err: TextIO | None = None
+) -> int:
+    stdout = out if out is not None else sys.stdout
+    stderr = err if err is not None else sys.stderr
+    try:
+        args = _parser().parse_args(argv)
+    except SystemExit as exit_:
+        return exit_.code if isinstance(exit_.code, int) else EXIT_USAGE
+    if args.command == "check":
+        return _check(args.root, stdout, stderr)
+    print(f"soclab {args.command}: not implemented yet ({LATER[args.command]})", file=stderr)
+    return EXIT_USAGE
