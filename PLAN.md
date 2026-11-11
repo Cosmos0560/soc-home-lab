@@ -1059,6 +1059,10 @@ Deviations from PLAN.md: <list or "none">
 - Answered 2026-11-11: the owner's public name for Sigma `author` and `pyproject.toml` `authors`
   is "Otabek Yakubov" (name only, no email).
 - Open question: is Kali needed for anything beyond T1110.001? Plan says no.
+- Open question (found in Phase 2a): amendment A5 keeps every file on the victim, while Phase 3
+  asks for the `-ShowDetailsBrief` output in `inbox/atomics/showdetails.txt`. How that output
+  reaches the host (read on the victim's screen, or read the same atomics YAML at the pinned
+  commit in the host browser) is decided with the owner at the start of Phase 3.
 
 ---
 
@@ -1082,3 +1086,21 @@ Deviations from PLAN.md: <list or "none">
 - 2026-11-11: Phase 2 split into 2a (no lab evidence needed) and 2b (owner lab feedback and the
   exit criteria), owner decision. Phase 1 marked done (owner reported CI run "ci #1" on d8d24ca
   green). Open question on the public author name answered.
+- 2026-11-11, Phase 2a deviations, **awaiting acceptance**: (1) D18 allowlist: the well-known
+  principals also include `NT AUTHORITY`, `NT SERVICE`, `BUILTIN`, `WORKGROUP`, `Window Manager`,
+  `Font Driver Host` and the numbered `DWM-<n>` / `UMFD-<n>` session accounts (all in
+  `sanitize/policy.yaml`); (2) D18 pseudonyms are numbered per run (`REDACTED_HOST_<n>`,
+  `REDACTED_USER_<n>`, `REDACTED_IP_<n>`, `REDACTED_M_<n>` for the Sysmon GUID machine part),
+  profile paths use plain `REDACTED_USER` as D18 says, and the sanitizer also redacts email
+  addresses (`REDACTED_EMAIL`); (3) D18 `run.yaml` schema made concrete in `src/soclab/runs.py`:
+  procedure kind `fieldcheck` with run IDs `R-FIELDCHECK-<siem>-<stamp>`, a checklist whose
+  `nat_disconnected`, `only_this_agent_running`, `ui_timezone_utc` and `time_synced` items must
+  be true, and `time_source` one of `atomic-execution-log`, `kali-clock`, `victim-clock`;
+  (4) the sanitizer refuses (never trims) an export over the D18 limits, refuses unknown file
+  types, and refuses to write when its final check still finds identifying data; (5) beyond A10,
+  the operating-system time zone of the Linux VMs is set to UTC (needed for the Wazuh `jq`
+  time-window filters), and optionally the victim's; (6) runbooks take snapshots powered off (so
+  the clock is set at boot, D26) and the owner handoff uses temporary `tmp-` working snapshots
+  between sittings; (7) runbook 03 removes the victim's original account and profile (threat
+  model T1); (8) `soclab check` gained three checks: runbooks, lab templates (including guards
+  in the victim scripts, the word list and `run.yaml.example`) and the sanitizer policy.
