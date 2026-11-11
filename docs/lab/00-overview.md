@@ -55,8 +55,8 @@ Do the runbooks in this order. Each one says which snapshot to take at its end.
    needs its SIEM to be ready.)
 9. [09 Atomic Red Team](09-atomic.md): Invoke-AtomicRedTeam and pinned atomics, Defender lab
    mode, NAT off; snapshot `S20-atomic-ready`.
-10. 10 Kali (`10-kali.md`, pending): RAM, netexec, the word list; snapshot `K10-ready`.
-11. 11 Run and export (`11-run-and-export.md`, pending): the per-run checklist, exports, screenshots,
+10. [10 Kali](10-kali.md): RAM, netexec, the word list; snapshot `K10-ready`.
+11. [11 Run and export](11-run-and-export.md): the per-run checklist, exports, screenshots,
     `run.yaml`, and the Phase 2 field check.
 
 Record every version, commit, digest and snapshot date in [versions.md](versions.md) (paste the

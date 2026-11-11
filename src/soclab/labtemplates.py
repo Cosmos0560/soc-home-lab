@@ -16,6 +16,7 @@ from xml.etree import ElementTree
 import yaml
 
 from soclab.findings import Finding
+from soclab.runs import RunSchemaError, parse_run
 
 CHECK = "lab-template"
 PLACEHOLDER = "CHANGE_ME"
@@ -33,6 +34,8 @@ SPLUNK_INDEXES = "lab/splunk/indexes.conf"
 WAZUH_LOCALFILE = "lab/wazuh/agent-localfile.xml"
 WAZUH_LOGALL = "lab/wazuh/manager-logall.xml"
 DEFENDER_SCRIPT = "lab/victim/defender-lab-mode.ps1"
+WORDLIST = "lab/kali/wordlist.txt"
+RUN_EXAMPLE = "lab/run.yaml.example"
 VICTIM_SCRIPTS = (
     "lab/victim/audit-policy.ps1",
     "lab/victim/powershell-logging.ps1",
@@ -72,6 +75,8 @@ SECRET_NAME = re.compile(r"(?i)password|secret|token|key")
 ENV_LINE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)=(.*)")
 HOST_GUARD = "$env:COMPUTERNAME -ne 'WIN10-VICTIM'"
 REQUIRES_ADMIN = "#Requires -RunAsAdministrator"
+WORDLIST_SIZE = 20  # A2: the burst rule needs >= 10 failures; the password is appended last
+WORD = re.compile(r"[a-z]{3,12}")
 ROUTE_GUARD = "Get-NetRoute -DestinationPrefix '0.0.0.0/0'"
 
 
@@ -387,6 +392,31 @@ def elastic_agent_problems(text: str) -> list[str]:
     return problems + _channel_problems(names)
 
 
+def wordlist_problems(text: str) -> list[str]:
+    """The Kali word list (A2): 20 generic lower-case words, one per line, no duplicates. The lab
+    password is never in it; the owner appends it on Kali at run time."""
+    if not text.endswith("\n"):
+        return ["must end with a newline, so the appended password starts its own line"]
+    words = text[:-1].split("\n")
+    problems: list[str] = []
+    if len(words) != WORDLIST_SIZE:
+        problems.append(f"must have exactly {WORDLIST_SIZE} lines")
+    bad = [number for number, word in enumerate(words, start=1) if WORD.fullmatch(word) is None]
+    problems.extend(f"line {number}: not a generic lower-case word" for number in bad)
+    if len(set(words)) != len(words):
+        problems.append("words must be unique")
+    return problems
+
+
+def run_example_problems(text: str) -> list[str]:
+    """`lab/run.yaml.example` must load with the run schema (PLAN.md Phase 2 tests)."""
+    try:
+        parse_run(text)
+    except RunSchemaError as error:
+        return [f"does not pass the run schema: {problem}" for problem in error.problems]
+    return []
+
+
 def _read(root: Path, path: str) -> str | None:
     file = root / path
     return file.read_text(encoding="utf-8") if file.is_file() else None
@@ -406,6 +436,8 @@ SINGLE_CHECKS: dict[str, Callable[[str], list[str]]] = {
     WAZUH_LOGALL: wazuh_logall_problems,
     **dict.fromkeys(VICTIM_SCRIPTS, victim_script_problems),
     DEFENDER_SCRIPT: defender_script_problems,
+    WORDLIST: wordlist_problems,
+    RUN_EXAMPLE: run_example_problems,
 }
 
 

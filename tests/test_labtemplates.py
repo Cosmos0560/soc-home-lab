@@ -16,6 +16,7 @@ from soclab.labtemplates import (
     DEFENDER_SCRIPT,
     ELASTIC_AGENT,
     ENV_EXAMPLE,
+    RUN_EXAMPLE,
     SINGLE_CHECKS,
     SPLUNK_INDEXES,
     SPLUNK_INPUTS,
@@ -23,6 +24,7 @@ from soclab.labtemplates import (
     VICTIM_SCRIPTS,
     WAZUH_LOCALFILE,
     WAZUH_LOGALL,
+    WORDLIST,
     check_lab_templates,
     compose_problems,
     defender_script_problems,
@@ -30,12 +32,14 @@ from soclab.labtemplates import (
     env_example_problems,
     parse_env,
     parse_wazuh_xml,
+    run_example_problems,
     splunk_indexes_problems,
     splunk_inputs_problems,
     splunk_outputs_problems,
     victim_script_problems,
     wazuh_localfile_problems,
     wazuh_logall_problems,
+    wordlist_problems,
 )
 from tests.helpers import PROJECT_ROOT
 
@@ -615,4 +619,53 @@ def test_defender_lab_mode_also_needs_the_victim_guards() -> None:
         "missing `#Requires -RunAsAdministrator`",
         "missing the guard that refuses to run outside win10-victim",
         "missing the guard that refuses to run while a default route exists",
+    ]
+
+
+# -- the Kali word list (A2) and the run.yaml example --------------------------------------------
+@pytest.mark.reads_repository
+def test_the_real_wordlist_and_run_example_pass() -> None:
+    assert wordlist_problems(real(WORDLIST)) == []
+    assert run_example_problems(real(RUN_EXAMPLE)) == []
+
+
+def words(count: int) -> list[str]:
+    return [
+        chr(ord("a") + index // 26) + chr(ord("a") + index % 26) + "word" for index in range(count)
+    ]
+
+
+def test_twenty_unique_words_pass() -> None:
+    assert wordlist_problems("\n".join(words(20)) + "\n") == []
+
+
+@pytest.mark.parametrize("count", [9, 10, 19, 21])
+def test_the_wordlist_has_exactly_twenty_lines(count: int) -> None:
+    assert wordlist_problems("\n".join(words(count)) + "\n") == ["must have exactly 20 lines"]
+
+
+def test_the_wordlist_must_end_with_a_newline() -> None:
+    assert wordlist_problems("\n".join(words(20))) == [
+        "must end with a newline, so the appended password starts its own line"
+    ]
+
+
+@pytest.mark.parametrize("bad", ["Summer2026!", "", "ab", "pass word", "x" * 13])
+def test_wordlist_lines_are_generic_lower_case_words(bad: str) -> None:
+    lines = words(20)
+    lines[4] = bad
+    assert wordlist_problems("\n".join(lines) + "\n") == ["line 5: not a generic lower-case word"]
+
+
+def test_wordlist_words_are_unique() -> None:
+    lines = words(20)
+    lines[19] = lines[0]
+    assert wordlist_problems("\n".join(lines) + "\n") == ["words must be unique"]
+
+
+def test_a_broken_run_example_is_refused() -> None:
+    text = real(RUN_EXAMPLE).replace("nat_disconnected: true", "nat_disconnected: false")
+    assert run_example_problems(text) == [
+        "does not pass the run schema: `checklist.nat_disconnected` must be true: the run is not "
+        "valid otherwise"
     ]

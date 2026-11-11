@@ -1,0 +1,252 @@
+# 11 Run and export
+
+How a run is done and how its evidence reaches the host: the per-run checklist, UTC times, the
+export recipe for each SIEM, screenshots, the `inbox/` layout and `run.yaml` (template:
+[lab/run.yaml.example](../../lab/run.yaml.example)). Section 8 is the Phase 2 field check.
+
+Two rules hold for every run:
+
+- No file leaves the victim directly (amendment A5). Evidence comes from the SIEM: exported in the
+  host browser, or with `scp` from the SIEM VM to the host. You write `run.yaml` on the host.
+- Export before revert: a SIEM VM is reverted only after its evidence is in `inbox/`.
+
+## 1. Before each SIEM batch: time (amendment A10, D26)
+
+- VMware: "Synchronize guest time with host" is on for the victim, the SIEM VM and (for
+  T1110.001) Kali (VM -> Settings -> Options -> VMware Tools).
+- The SIEM UI shows UTC: Kibana `dateFormat:tz` = UTC (runbook 05), Splunk user time zone UTC
+  (runbook 07), Wazuh dashboard `dateFormat:tz` = UTC (runbook 08).
+- The clocks agree. Compare the host's UTC time with each VM's; a difference of more than a few
+  seconds is reported before the batch:
+
+Runs on: host (PowerShell)
+```powershell
+[DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+```
+
+Runs on: victim (PowerShell)
+```powershell
+[DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+```
+
+Runs on: Wazuh VM, Splunk VM, Elastic VM, Kali
+```bash
+date -u +%Y-%m-%dT%H:%M:%SZ
+```
+
+Tick `checklist.ui_timezone_utc` and `checklist.time_synced` in `run.yaml` only when both hold.
+
+## 2. The per-run checklist
+
+1. SIEM VM powered on (revert it to `SIEM-ready` only if an earlier batch left data you do not
+   want).
+2. Revert the victim to `S20-atomic-ready` and power it on.
+3. NAT disconnected on the victim (and on Kali): `Get-NetRoute -DestinationPrefix "0.0.0.0/0"`
+   prints nothing.
+4. Defender lab mode still on (`Get-MpComputerStatus` shows `RealTimeProtectionEnabled : False`),
+   except for the Defender-on run. If it is back on, re-run `C:\soclab\defender-lab-mode.ps1`.
+5. Start only this SIEM's agent and check it (runbook 06, section 4); confirm in the SIEM that
+   the victim is connected (Wazuh: agent active; Splunk: recent events in `index=soclab`;
+   Elastic: recent documents with `host.name: win10-victim`).
+6. Note the UTC start, run the procedure, note the UTC end (section 3).
+7. Wait for ingestion (usually 1-3 minutes), then check the project's rule in the SIEM.
+8. Export events and alerts (section 4), take screenshots (section 5).
+9. Write `run.yaml` on the host (section 7).
+10. Power the victim off (and revert Kali). Next technique.
+
+## 3. UTC start and end times
+
+- Atomic runs: the procedure runs `Invoke-AtomicTest` with `-ExecutionLogPath
+  C:\soclab\runs\<run-id>.csv`. After the run, display the log on the victim's screen and copy
+  the UTC times by hand into `run.yaml` (`time_source: atomic-execution-log`):
+
+Runs on: victim (PowerShell)
+```powershell
+Import-Csv "C:\soclab\runs\<run-id>.csv" | Format-List
+```
+
+VERIFY: the execution log's default format and its UTC time column name against the
+Invoke-AtomicRedTeam wiki page "Execution Logging" for the installed module version.
+
+- Kali runs (T1110.001): the `date -u` lines before and after netexec (runbook 10,
+  `time_source: kali-clock`).
+- Field check: the victim's clock before and after (section 8, `time_source: victim-clock`).
+
+Round the start down and the end up to the minute when you filter the SIEM, and cross-check that
+the SIEM's event timestamps fall inside the window. `run_id` ends with the start minute, for
+example `R-T1059.001-splunk-20261112T0930Z`.
+
+## 4. Export recipes
+
+Limits the sanitizer enforces: at most 100 events and 256 KiB per exported file. If an export is
+larger, narrow the time window or the filter; never trim a file by hand.
+
+In the commands below, `FROM` and `TO` are the run window in UTC.
+
+### Splunk
+
+In Splunk Web (user time zone UTC), search with the run window and only `index=soclab`:
+
+Runs on: Splunk VM (Splunk Web search in the host browser)
+```text
+index=soclab host=win10-victim earliest="11/11/2026:12:00:00" latest="11/11/2026:12:15:00"
+```
+
+For a technique run, add the project's search from `conversions/splunk/<rule>.spl` (Phase 3).
+Then Export (the export button under the search bar) -> Format: JSON -> file name `events.json`
+-> Export, and save it into `inbox/<technique-key>/splunk/`. For `alerts.json`, export the
+triggered alerts of the saved search for the same window, or, with a Free licence, the results of
+the saved search for the window (PLAN.md D5).
+
+VERIFY: the `earliest`/`latest` time format and the export dialog against the Splunk Search
+Reference and "Export search results" for your Splunk version.
+
+### Elastic
+
+On the Elastic VM, write the query to a file and run it with the `elastic` user (curl asks for the
+password), then copy the result to the host:
+
+Runs on: Elastic VM (in ~/elastic)
+```bash
+cat > query.json <<'JSON'
+{
+  "size": 100,
+  "sort": [{"@timestamp": "asc"}],
+  "query": {
+    "bool": {
+      "filter": [
+        {"range": {"@timestamp": {"gte": "2026-11-11T12:00:00Z", "lt": "2026-11-11T12:15:00Z"}}},
+        {"term": {"host.name": "win10-victim"}},
+        {"query_string": {"query": "<the Lucene query from conversions/elastic/<rule>.lucene>"}}
+      ]
+    }
+  }
+}
+JSON
+curl -s --cacert lab-ca.crt -u elastic -H "Content-Type: application/json" "https://10.10.56.40:9200/logs-*/_search" -d @query.json -o events.json
+curl -s --cacert lab-ca.crt -u elastic -H "Content-Type: application/json" "https://10.10.56.40:9200/.alerts-security.alerts-default/_search" -d @query-alerts.json -o alerts.json
+```
+
+`query-alerts.json` is the same query without the `host.name` term and the `query_string`
+filter (alerts carry the rule's name in `kibana.alert.rule.name`). VERIFY: the alerts index name
+against the Elastic Security "Alerts" documentation for your STACK_VERSION.
+
+Runs on: host (PowerShell, in the repository folder)
+```powershell
+scp labadmin@10.10.56.40:elastic/events.json inbox/<technique-key>/elastic/events.json
+scp labadmin@10.10.56.40:elastic/alerts.json inbox/<technique-key>/elastic/alerts.json
+```
+
+### Wazuh
+
+Filter `archives.json` (all events) and `alerts.json` (rule hits) for the window, as in runbook
+[08](08-wazuh.md), section 6, then copy them to the host:
+
+Runs on: Wazuh VM
+```bash
+FROM="2026-11-11T12:00:00"; TO="2026-11-11T12:15:00"
+sudo jq -c --arg from "$FROM" --arg to "$TO" 'select(.agent.name == "win10-victim" and .timestamp >= $from and .timestamp < $to)' /var/ossec/logs/archives/archives.json > ~/events.json
+sudo jq -c --arg from "$FROM" --arg to "$TO" 'select(.agent.name == "win10-victim" and .timestamp >= $from and .timestamp < $to)' /var/ossec/logs/alerts/alerts.json > ~/alerts.json
+```
+
+Runs on: host (PowerShell, in the repository folder)
+```powershell
+scp <wazuh-user>@10.10.56.20:events.json inbox/<technique-key>/wazuh/events.json
+scp <wazuh-user>@10.10.56.20:alerts.json inbox/<technique-key>/wazuh/alerts.json
+```
+
+For any `not-detected` run, the unfiltered `events.json` of the window is what lets the write-up
+say whether telemetry existed (Phase 4).
+
+## 5. Screenshots
+
+- Crop to the SIEM's own content area: no browser tabs, address bar, bookmarks, profile picture,
+  taskbar, clock, notifications or other windows.
+- Never a login page, a settings page that shows a secret, or `.env`.
+- Only `index=soclab` in Splunk searches.
+- PNG only, named `01-alert.png`, `02-query.png`, `03-event.png` (optional).
+- Put them next to the exports in `inbox/<technique-key>/<siem>/`. Claude opens each one and lists
+  what is visible before it is committed; anything outside the SIEM's content area means a new
+  crop. (Screenshots are processed from Phase 4; the Phase 2 field check has none.)
+
+## 6. The `inbox/` layout
+
+`inbox/` is git-ignored; nothing in it is ever committed. Claude sanitizes it into `evidence/`.
+
+- `inbox/_fieldcheck/<siem>/run.yaml` and `inbox/_fieldcheck/<siem>/events.json` (Phase 2)
+- `inbox/<technique-key>/<siem>/run.yaml`, `events.json`, `alerts.json`, `01-alert.png`,
+  `02-query.png`, optional `03-event.png` (Phases 3-5)
+
+`<siem>` is `wazuh`, `splunk` or `elastic`.
+
+## 7. `run.yaml`
+
+Copy [lab/run.yaml.example](../../lab/run.yaml.example) to `inbox/<technique-key>/<siem>/run.yaml`
+on the host and fill it in; the comments in the example explain each field. Times are UTC with
+`Z`, in quotes. `failed_attempts` is the number of failed logons netexec made (T1110.001 only,
+A2). The four checklist items `nat_disconnected`, `only_this_agent_running`, `ui_timezone_utc`
+and `time_synced` must be true, or the run is not valid and is repeated. `notes` never contains a
+password, a key, or a user or host name from outside the lab.
+
+The sanitizer refuses a `run.yaml` that does not pass the run schema and says which field is
+wrong (never its value).
+
+## 8. Phase 2 field check (one sitting per SIEM, last)
+
+The field check proves which field names each SIEM really uses for the events the rules need
+(PLAN.md D6), so a later "not detected" cannot be a field-mapping bug. For each SIEM:
+
+1. Power on the SIEM VM; revert the victim to `S20-atomic-ready`; power it on; start only this
+   SIEM's agent (section 2, steps 3-5).
+2. On the victim, note the UTC time, then run the three actions; the `runas` prompt gets a wrong
+   password on purpose (one failed logon, Security 4625):
+
+Runs on: victim (PowerShell, as labadmin, not elevated)
+```powershell
+[DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+whoami
+reg add HKCU\Software\soclab-fieldcheck /v x /d 1 /f
+runas /user:labuser cmd
+[DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
+```
+
+3. Wait 2-3 minutes, then export the events of the window for Sysmon event 1 (`whoami`), Sysmon
+   event 13 (the registry value) and Security event 4625 (the failed `runas`) as
+   `inbox/_fieldcheck/<siem>/events.json`, using the recipe of section 4 with these filters:
+
+Runs on: Splunk VM (Splunk Web search in the host browser)
+```text
+index=soclab host=win10-victim earliest="<FROM>" latest="<TO>" ((source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" (EventCode=1 OR EventCode=13)) OR (source="XmlWinEventLog:Security" EventCode=4625))
+```
+
+Runs on: Elastic VM (the `query_string` in query.json)
+```text
+(data_stream.dataset:"windows.sysmon_operational" AND event.code:("1" OR "13")) OR (data_stream.dataset:"system.security" AND event.code:"4625")
+```
+
+Runs on: Wazuh VM (the jq filter, in place of the one in section 4)
+```bash
+sudo jq -c --arg from "$FROM" --arg to "$TO" 'select(.agent.name == "win10-victim" and .timestamp >= $from and .timestamp < $to and ((.data.win.system.channel == "Microsoft-Windows-Sysmon/Operational" and (.data.win.system.eventID == "1" or .data.win.system.eventID == "13")) or (.data.win.system.channel == "Security" and .data.win.system.eventID == "4625")))' /var/ossec/logs/archives/archives.json > ~/events.json
+```
+
+VERIFY: these filters use the field names this field check is meant to prove. If one returns
+nothing, widen it (drop the field conditions, keep the time window and the host), export that
+instead, and say so in `notes`; finding the right names is the point of the exercise.
+
+4. Write `inbox/_fieldcheck/<siem>/run.yaml` from the example (it is already a field check; set
+   `siem`, `agent`, `run_id`, the two times, and the checklist).
+5. Power the victim off. Next SIEM.
+
+Then tell Claude in chat which SIEMs are in `inbox/_fieldcheck/`. Claude runs the sanitizer
+(`python -m soclab sanitize inbox/_fieldcheck/<siem> --out evidence/_fieldcheck/<siem>`) and
+reports what it redacted, by type and count only.
+
+## Sources to check
+
+- Invoke-AtomicRedTeam execution logging: https://github.com/redcanaryco/invoke-atomicredteam/wiki
+- Splunk Search Reference (time modifiers): https://docs.splunk.com/Documentation/Splunk/latest/SearchReference/SearchTimeModifiers
+- Splunk "Export search results": https://docs.splunk.com/Documentation/Splunk/latest/Search/Exportsearchresults
+- Elasticsearch search API and `query_string`: https://www.elastic.co/docs/reference/query-languages/query-dsl/query-dsl-query-string-query
+- Elastic Security alerts: https://www.elastic.co/docs/solutions/security/detect-and-alert/manage-detection-alerts
+- Wazuh alerts and archives: https://documentation.wazuh.com/current/user-manual/manager/event-logging.html
+- VMware Tools time synchronisation: https://techdocs.broadcom.com/
