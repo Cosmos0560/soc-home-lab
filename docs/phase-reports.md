@@ -112,3 +112,19 @@ there and whether a filter had to be widened.
   `inbox/atomics/showdetails.txt`) conflict; how that output reaches the host is decided with the
   owner at the start of Phase 3 (runbook 09, step 4 names the options).
 - The Splunk licence type is still unknown (risk R3); runbook 07, step 8 checks it.
+
+### Phase 2a report (2026-11-11)
+
+```
+Built: owner amendments A1-A12 in PLAN.md and CLAUDE.md; runbooks 00-11 and the versions.md skeleton; lab/ templates (Elastic compose, .env.example and standalone agent, Splunk inputs/outputs/indexes, Wazuh agent localfile and manager logall, three victim scripts, Sysmon README, 20-word Kali list, run.yaml.example); new soclab check steps (runbook lint, lab template checks, sanitizer policy); run.yaml schema; minimal sanitizer (JSON in, D18/A8 redactions with numbered pseudonyms, final residue and hygiene check, manifest, `soclab sanitize`), tested on synthetic fixtures only; hook tests for runbook command forms (no hook change was needed)
+Tests added: 340 net (917 in the full suite, Phase 1 had 577): lab template checks 127, sanitizer 54, runbook lint 54, run schema 51, sanitizer policy 49, hook runbook forms 6, minus 1 CLI "not implemented" case for `sanitize`, which now exists
+Real coverage: 99.94% (full gate on commit 12a330a, Windows 3.13.14 and WSL 3.14.4)
+Known gaps: Phase 2 is not done; every owner lab task is pending (sittings 0-9 under "In progress": `.local/denylist.txt` does not exist yet, network, victim baseline, Sysmon, Elastic VM, Splunk incl. licence type, Wazuh, agents, Atomic and Defender lab mode, field check for wazuh, splunk and elastic) and every versions.md value; no runbook command or template has run in a real VM yet; the sanitizer has seen only synthetic exports (PNG handling is Phase 4); A5 vs the Phase 3 showdetails.txt transfer is open; `src/soclab/__main__.py` 0% (subprocess only); VERIFY markers per runbook: 00 0, 01 3, 02 0, 03 1, 04 2, 05 4, 06 5, 07 7, 08 6, 09 2, 10 2, 11 3 (35 in total; 5 lab/ templates also carry a VERIFY note)
+Deviations from PLAN.md: eight, awaiting acceptance (PLAN.md changelog, "Phase 2a deviations"): wider well-known principal allowlist; numbered pseudonyms and email redaction; concrete run.yaml schema (fieldcheck kind, R-FIELDCHECK run IDs, required checklist items); sanitizer refuses over-limit or unknown input and refuses to write on residue; OS time zone UTC on the Linux VMs; powered-off snapshots and temporary working snapshots; removal of the victim's original account; three new soclab check steps
+```
+
+Gate timing (Step 0, Windows, before any Phase 2a change, `--durations 15`): default gate 14.2 s
+(ruff check 0.2, ruff format 0.2, mypy linux 2.1, mypy win32 2.1, sigma check 0.5, soclab check
+0.4, pytest 8.6); full gate 14.3 s (0.2, 0.2, 1.8, 2.0, 0.6, 0.4, pytest 9.2). Slowest test
+0.60 s. Both are far under 60 s, so the test structure was not changed; the 13 minutes seen in
+Phase 1 were not reproduced. At the end of Phase 2a: full gate 21.3 s on Windows, 10.2 s in WSL.
