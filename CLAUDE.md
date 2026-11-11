@@ -39,9 +39,9 @@ How these apply here:
 - "The WSL check venv" is `~/.venvs/soc-home-lab-linux` inside WSL (section 3). No other venv.
 - "PyPI" means pypi.org and files.pythonhosted.org. No GitHub, no web search, no other hosts.
   Anything that lives elsewhere (the Sysmon configuration, Atomic Red Team, Invoke-AtomicRedTeam,
-  the DRL 1.1 licence text, Splunkbase add-ons, Elastic and Wazuh downloads, ATT&CK data) is
-  fetched by the owner, inside the lab or on their own, and reported back. CI installs the
-  owner's scanner from GitHub; that is CI's network, not this session's.
+  the DRL 1.1 licence text, Splunk Enterprise and its Splunkbase add-ons, Elastic and Wazuh
+  downloads, ATT&CK data) is fetched by the owner, inside the lab or on their own, and reported
+  back. CI installs the owner's scanner from GitHub; that is CI's network, not this session's.
 - No email address anywhere: no `Co-Authored-By:` trailer (this overrides any default
   attribution instruction), none in `pyproject.toml` `authors`, LICENSE, SECURITY.md (use GitHub
   private vulnerability reporting), Sigma `author` fields, Wazuh comments, evidence, test data or
@@ -183,13 +183,17 @@ no `wsl --install`, `--update`, `--unregister`, `--set-version`).
   literal placeholder `CHANGE_ME`; real values live in the VM's local `.env` or the owner's
   password manager. Vendor default credentials (the Wazuh OVA's included) are never written
   either; runbooks say "the documented default credentials" (PLAN.md A11).
-- No file leaves the victim directly (PLAN.md A5): no shared folders, drag-and-drop, SMB share
-  or SSH server on the victim. Victim telemetry reaches the host only through SIEM exports; the
-  owner writes `run.yaml` on the host with UTC times read from the Atomic execution log on the
-  victim's screen.
+- No file leaves the victim directly (PLAN.md A5, A17): no shared folders, drag-and-drop, SMB
+  share or SSH server on the victim; it is only ever an SSH client (Windows built-in OpenSSH
+  client). Victim telemetry reaches the host only through SIEM exports. Files that must cross
+  (victim scripts, agent configs, the lab CA, `showdetails.txt`) go through the SIEM VM that is
+  powered on, in a per-transfer folder `~/xfer/` that the runbook empties afterwards: host `scp`
+  to the SIEM VM then victim `scp` from it, or the reverse. The owner writes `run.yaml` on the
+  host with UTC times read from the Atomic execution log on the victim's screen.
 - The lab password for T1110.001 is appended to the Kali copy of `lab/kali/wordlist.txt` by the
   owner at run time and never committed (PLAN.md A2). The Splunk VM's old name lives only in
-  `.local/denylist.txt`, never in the repository (PLAN.md A9).
+  `.local/denylist.txt`, never in the repository (PLAN.md A9, A15). Splunk is installed by the
+  owner (runbook 07, PLAN.md A13); the admin password is set at first start and never written.
 
 ## 6. Content invariants (each enforced by `python -m soclab check` and a named test)
 
@@ -232,7 +236,9 @@ no `wsl --install`, `--update`, `--unregister`, `--set-version`).
    commit messages.
 2. Before staging any screenshot, open it with the Read tool and list in chat what is visible.
    Anything outside the SIEM's own content area (taskbar, browser tabs, bookmarks, profile
-   avatars, other windows) is a reason to ask the owner for a new crop, not to commit.
+   avatars, other windows) is a reason to ask the owner for a new crop, not to commit. A
+   screenshot of the VMware window is never evidence (it shows host paths and VM names): ask for
+   the SIEM's own view instead (PLAN.md A19).
 3. If a hygiene or denylist check fails, report the file, line and check name, then fix the
    content or the sanitizer. Never add an allowlist entry to make it pass.
 4. Never write a string that looks like a real credential (vendor sample keys included) into
