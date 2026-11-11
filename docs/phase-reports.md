@@ -11,3 +11,5 @@ Real coverage: 99.88% (full gate, Windows 3.13.14 and WSL 3.14.4)
 Known gaps: CI has not run on GitHub yet (needs the owner's push); `src/soclab/__main__.py` shows 0% (its two import lines run only in a subprocess test); `sigma check` passes trivially until Phase 3 adds rules; the 14 tactic names are unconfirmed against the current ATT&CK version (Phase 6); `.local/denylist.txt` not yet written by the owner
 Deviations from PLAN.md: three, awaiting acceptance (PLAN.md changelog): extra blocked tool names and wsl options in the hook; `Default` accepted as a profile name; secret-assignment check skips Python source
 ```
+
+Deviations accepted by the owner on 2026-11-11 (PLAN.md D19 and D22 updated).

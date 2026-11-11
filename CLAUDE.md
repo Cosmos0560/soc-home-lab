@@ -156,11 +156,12 @@ no `wsl --install`, `--update`, `--unregister`, `--set-version`).
   - `git commit -a` / `--all`, `git commit --author` (also abbreviated);
   - a commit whose message (`-m`, `-F` file) contains a `Co-Authored-By` trailer or an email
     address;
-  - this project's additions (PLAN.md D22): `docker` / `docker-compose` / `docker compose` in any
-    form; attack tooling by program name (`Invoke-AtomicTest`, `Install-AtomicRedTeam`, `nxc`,
-    `netexec`, `crackmapexec`, `hydra`, `nmap`, `msfconsole`, `impacket-*`, `mimikatz`);
-    `taskkill /IM`, `Stop-Process -Name`, `pkill`, `killall`; `wsl --install`, `--update`,
-    `--unregister`, `--set-version`, `--set-default-version`.
+  - this project's additions (PLAN.md D22 has the full lists): `docker` / `docker-compose` /
+    `docker compose` / `podman` in any form; attack tooling by program name (`Invoke-AtomicTest`,
+    `Install-AtomicRedTeam`, `nxc`, `netexec`, `crackmapexec`, `hydra`, `nmap`, `msfconsole`,
+    `impacket-*`, `mimikatz` and kin); `taskkill /IM`, `Stop-Process -Name`, `pkill`, `killall`;
+    `wsl` options that change the installation (`--install`, `--update`, `--unregister`,
+    `--set-version`, `--set-default`, `--import`, ...).
   Quoted text is data, not a command (`echo "git push"` is allowed). Input the hook cannot parse
   is a non-blocking error. The hook starts as a copy of secret-scanner v1.0.0's guard (provenance
   noted in its docstring), extended and re-tested here; secret-scanner itself is never modified.
@@ -206,8 +207,10 @@ no `wsl --install`, `--update`, `--unregister`, `--set-version`).
    sanitizer) with its sha256; JSONL is valid; size limits hold; PNG only, with no text, time or
    EXIF chunks; host names and user names in events are from the lab allowlist (PLAN.md D18).
 8. Hygiene on tracked and untracked-not-ignored files: no email address; no Windows profile path
-   (`<drive>:\Users\<name>`, `/c/Users/<name>`, `/mnt/c/Users/<name>`) except with the placeholder user
-   `REDACTED_USER`; no secret patterns, key files or `.env` files; no bidi, zero-width or control
+   (`<drive>:\Users\<name>`, `/c/Users/<name>`, `/mnt/c/Users/<name>`) except for the placeholder
+   `REDACTED_USER`, the built-in `Public` and `Default`, and environment variables; no secret
+   patterns (credential-like assignments are checked outside Python source), key files or `.env`
+   files; no bidi, zero-width or control
    characters other than `\n`, `\r`, `\t`; no BOM; nothing under `inbox/` tracked.
 9. Local denylist: if `.local/denylist.txt` exists (listed in `.git/info/exclude`, never
    committed), every term in it is searched case-insensitively in all checked files; a test also

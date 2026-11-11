@@ -418,11 +418,12 @@ fabrication); JPEG (EXIF, lossy text in screenshots).
 
 Decision: `python -m soclab check` scans tracked plus untracked-not-ignored files (`git ls-files
 -co --exclude-standard`) for: email addresses; Windows profile paths (`<drive>:\Users\<name>`,
-`\Users\<name>\`, `/c/Users/<name>`, `/mnt/c/Users/<name>`) unless `<name>` is `REDACTED_USER`
-or `Public` (a name is one or more characters other than separators, whitespace, quotes and angle
+`\Users\<name>\`, `/c/Users/<name>`, `/mnt/c/Users/<name>`) unless `<name>` is `REDACTED_USER`,
+`Public` or `Default`, or starts with `%` or `$` (an environment variable) (a name is one or more characters other than separators, whitespace, quotes and angle
 brackets, so documentation can write the `<name>` placeholder);
-secret patterns (private key blocks, cloud key IDs, tokens, `password=` style assignments with a
-non-placeholder value), key files and `.env` files; bidi controls, zero-width characters, BOM and
+secret patterns (private key blocks, cloud key IDs, tokens in every file; `password=` style
+assignments with a non-placeholder value in configuration-like files and Markdown, not in Python
+source, where the right-hand side is code), key files and `.env` files; bidi controls, zero-width characters, BOM and
 control characters other than `\n`, `\r`, `\t`; anything tracked under `inbox/` or `.local/`.
 Local denylist: `.local/denylist.txt` (one term per line: host account names, the owner's real
 name, home network names and address prefixes, the public IP, anything else private). Phase 1
@@ -476,10 +477,12 @@ has no layering worth enforcing; a test bans network modules in `src/soclab` ins
 
 Decision: copy secret-scanner v1.0.0's `scripts/hooks/guard_gate.py` and `run_guard.sh` (the
 owner's own code; provenance in the docstring) with its tests, then extend: block `docker` and
-`docker compose`/`docker-compose` in any form; block attack tooling by program name
-(`Invoke-AtomicTest`, `Install-AtomicRedTeam`, `nxc`, `netexec`, `crackmapexec`, `hydra`, `nmap`,
-`msfconsole`, `impacket-*`, `mimikatz`); block `taskkill /IM`, `Stop-Process -Name`, `pkill`,
-`killall`; block `wsl --install/--update/--unregister/--set-version/--set-default-version`;
+`docker compose`/`docker-compose` (and `podman`) in any form; block attack tooling by program
+name (`Invoke-AtomicTest`, `Install-AtomicRedTeam`, `Invoke-AtomicRedTeam`, `nxc`, `netexec`,
+`crackmapexec`, `cme`, `hydra`, `nmap`, `masscan`, `msfconsole`, `msfvenom`, `impacket-*`,
+`mimikatz`, `responder`, `kerbrute`); block `taskkill /IM`, `Stop-Process -Name`, `pkill`,
+`killall`; block `wsl --install/--update/--unregister/--uninstall/--set-version/
+--set-default-version/--set-default/-s/--import/--manage`;
 block a commit message containing an email address. Everything in the brief stays: gate piping
 or redirection, `git push`, `git tag`, `git add -A` / `git add .`, `git config user.*`,
 `commit -a` / `--author`, `-c user.*`, `Co-Authored-By`. The launcher fails closed (exit 2) when
@@ -1000,7 +1003,7 @@ Deviations from PLAN.md: <list or "none">
   `sigma list formats lucene` includes `siem_rule_ndjson`. D4 stays Lucene; ES|QL for the
   brute-force correlation rule is evaluated in Phase 3 as D4 says. The gate runs sigma-cli as
   `python -m sigma.cli.main check --fail-on-error --fail-on-issues rules/sigma`.
-- 2026-11-11, Phase 1 deviations, awaiting acceptance: (1) the hook also blocks `podman`,
+- 2026-11-11, Phase 1 deviations, accepted by the owner on 2026-11-11 (D19 and D22 updated): (1) the hook also blocks `podman`,
   `masscan`, `responder`, `kerbrute`, `msfvenom`, `cme`, `Invoke-AtomicRedTeam`, and
   `wsl --uninstall/--set-default/-s/--import/--manage`; (2) the profile-path check also accepts
   the built-in `Default` profile name; (3) the secret-assignment check runs on configuration-like
