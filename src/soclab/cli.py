@@ -11,6 +11,7 @@ from typing import TextIO
 from soclab import __version__
 from soclab.check import run_checks
 from soclab.repo import RepositoryError
+from soclab.sanitize import SanitizeError, sanitize
 
 EXIT_OK = 0
 EXIT_FINDINGS = 1
@@ -19,7 +20,6 @@ EXIT_USAGE = 2
 # Subcommands planned for later phases (PLAN.md section 4); each refuses until it exists.
 LATER = {
     "convert": "Phase 3",
-    "sanitize": "Phase 2",
     "navigator": "Phase 6",
     "report": "Phase 4",
 }
@@ -31,6 +31,12 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser("check", help="run every content, drift and hygiene check")
     check.add_argument("--root", type=Path, default=Path(), help="repository root (default: .)")
+    clean = commands.add_parser(
+        "sanitize", help="sanitize one run folder from inbox/ into evidence/ (JSON exports only)"
+    )
+    clean.add_argument("source", type=Path, help="inbox/<technique-key>/<siem>")
+    clean.add_argument("--out", type=Path, required=True, help="evidence/<technique-key>/<siem>")
+    clean.add_argument("--root", type=Path, default=Path(), help="repository root (default: .)")
     for name, phase in LATER.items():
         commands.add_parser(name, help=f"not implemented yet ({phase})")
     return parser
@@ -53,6 +59,21 @@ def _check(root: Path, out: TextIO, err: TextIO) -> int:
     return EXIT_OK if total == 0 else EXIT_FINDINGS
 
 
+def _sanitize(root: Path, source: Path, target: Path, out: TextIO, err: TextIO) -> int:
+    try:
+        results = sanitize(root, source, target)
+    except SanitizeError as error:
+        print(f"soclab sanitize: {error}", file=err)
+        return EXIT_FINDINGS
+    for result in results:
+        counts = ", ".join(f"{kind}={count}" for kind, count in result.redactions.items())
+        print(
+            f"wrote {result.path}: {result.events} events; redactions: {counts or 'none'}", file=out
+        )
+    print(f"updated evidence/MANIFEST.yaml ({len(results)} files)", file=out)
+    return EXIT_OK
+
+
 def main(
     argv: Sequence[str] | None = None, *, out: TextIO | None = None, err: TextIO | None = None
 ) -> int:
@@ -64,5 +85,7 @@ def main(
         return exit_.code if isinstance(exit_.code, int) else EXIT_USAGE
     if args.command == "check":
         return _check(args.root, stdout, stderr)
+    if args.command == "sanitize":
+        return _sanitize(args.root, args.source, args.out, stdout, stderr)
     print(f"soclab {args.command}: not implemented yet ({LATER[args.command]})", file=stderr)
     return EXIT_USAGE

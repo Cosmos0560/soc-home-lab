@@ -38,6 +38,7 @@ def clean_files() -> dict[str, str | bytes]:
     return {
         "mapping/mapping.yaml": MAPPING,
         "docs/lab/00-overview.md": overview,
+        "sanitize/policy.yaml": (PROJECT_ROOT / "sanitize" / "policy.yaml").read_bytes(),
         "README.md": "hi\n",
         **lab,
     }

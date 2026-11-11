@@ -11,6 +11,7 @@ from soclab.findings import Finding
 from soclab.hygiene import BINARY_PROBE_BYTES, check_file, is_binary
 from soclab.labtemplates import check_lab_templates
 from soclab.mapping import check_mapping
+from soclab.policy import check_policy
 from soclab.repo import checked_files
 from soclab.runbooks import check_runbooks
 
@@ -41,6 +42,7 @@ CHECKS: tuple[tuple[str, Callable[[Path], list[Finding]]], ...] = (
     ("mapping", check_mapping),
     ("runbooks", check_runbooks),
     ("lab templates", check_lab_templates),
+    ("sanitize policy", check_policy),
 )
 
 

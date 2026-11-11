@@ -1,0 +1,95 @@
+# Sanitizer policy (PLAN.md D18, amendment A8). Reviewed like code: a change here changes what
+# can reach the public repository. Loaded and checked by src/soclab/policy.py.
+#
+# Field names match case-insensitively. A name with a dot matches the end of an event's dotted
+# key path (`host.name` matches `host.name` and `observer.host.name`); a name without a dot
+# matches the last key (`Computer` matches `Computer` and `win.system.computer`).
+schema: 1
+
+addresses:
+  # Kept as they are: the lab network and addresses that identify nothing (A8). Every other IPv4
+  # or IPv6 address becomes a pseudonym, which includes IPv6 link-local fe80::/10 (it can embed a
+  # MAC address).
+  keep:
+    - 10.10.56.0/24
+    - 127.0.0.0/8
+    - 0.0.0.0/32
+    - ::1/128
+    - ::/128
+
+allow:
+  hosts: [win10-victim, wazuh, splunk, elastic, kali]
+  users: [labadmin, labuser]
+  # Well-known Windows principals and the authorities they belong to; they identify nobody.
+  principals:
+    - SYSTEM
+    - LOCAL SERVICE
+    - NETWORK SERVICE
+    - ANONYMOUS LOGON
+    - "-"
+    - NT AUTHORITY
+    - NT SERVICE
+    - BUILTIN
+    - WORKGROUP
+    - Window Manager
+    - Font Driver Host
+  # Numbered built-in session accounts (Desktop Window Manager, User-Mode Font Driver).
+  principal_patterns:
+    - "DWM-[0-9]+"
+    - "UMFD-[0-9]+"
+
+fields:
+  # Values not in `allow` become REDACTED_HOST_<n>; domains are checked like host names.
+  host:
+    - Computer
+    - computer_name
+    - host
+    - host.name
+    - host.hostname
+    - hostname
+    - agent.name
+    - WorkstationName
+    - Workstation
+    - SubjectDomainName
+    - TargetDomainName
+    - user.domain
+    - related.hosts
+    - splunk_server
+  # Values not in `allow` become REDACTED_USER_<n>; `DOMAIN\user` is checked part by part.
+  user:
+    - User
+    - SubjectUserName
+    - TargetUserName
+    - user.name
+    - related.user
+    - AccountName
+  # Whole value replaced.
+  machine_guid:
+    - MachineGuid
+    - host.id
+  # The first GUID group (Sysmon's machine part) becomes a pseudonym; the rest stays.
+  process_guid:
+    - ProcessGuid
+    - ParentProcessGuid
+    - SourceProcessGuid
+    - TargetProcessGuid
+    - LogonGuid
+    - process.entity_id
+    - process.parent.entity_id
+
+# Fields removed entirely, per SIEM (agent IDs, host IDs, MAC lists, bucket and instance IDs).
+drop:
+  common: []
+  wazuh:
+    - agent.id
+  splunk:
+    - _bkt
+    - _cd
+    - _si
+    - _serial
+  elastic:
+    - agent.id
+    - agent.ephemeral_id
+    - elastic_agent.id
+    - host.id
+    - host.mac
