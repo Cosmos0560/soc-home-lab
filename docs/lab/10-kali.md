@@ -1,18 +1,19 @@
 # 10 Kali
 
-Kali is powered on only for T1110.001 (password guessing over SMB, PLAN.md D7 #1). It needs 2 GB
-of RAM, netexec, and the word list [lab/kali/wordlist.txt](../../lab/kali/wordlist.txt).
+Kali is powered on only for T1110.001 (password guessing over SMB, PLAN.md D7 #1). It needs 3 GB
+of RAM for those runs (amendment A20), netexec, and the word list [lab/kali/wordlist.txt](../../lab/kali/wordlist.txt).
 
 Before you start: runbook [01](01-network.md) is done for Kali (static 10.10.56.50).
 
 ## 1. Hardware, name, time (host and Kali)
 
-In VM -> Settings (VM powered off): Memory 2048 MB, Processors 2; Options -> VMware Tools ->
-"Synchronize guest time with host" on. Then in Kali:
+In VM -> Settings (VM powered off): Memory 3072 MB (down from 8 GB, amendment A20), Processors 2;
+Options -> VMware Tools -> "Synchronize guest time with host" on. The host name is not changed
+(amendment A18): it is the one reported in sitting 1 (runbook 01, section 0). Then in Kali:
 
 Runs on: Kali
 ```bash
-sudo hostnamectl set-hostname kali
+hostname
 sudo timedatectl set-timezone UTC
 timedatectl
 ```
@@ -68,7 +69,7 @@ wc -l ~/soclab/wordlist.txt
 
 Expected: `20`.
 
-## 4. Disconnect the installer ISOs on every VM (amendment A19)
+## 4. Disconnect the installer ISOs on every VM (amendment A25)
 
 An installer ISO left in a VM's virtual CD/DVD drive stores a host path in the VM's settings,
 can be booted by mistake, and may show up in a window you later crop. Do this for all five VMs

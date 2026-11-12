@@ -13,7 +13,7 @@ and test its agent.
 
 Downloads happen inside the victim during a NAT window (connect Network Adapter 2, download,
 disconnect). Configuration files and the lab CA reach the victim through the SIEM-VM route of
-runbook [03](03-victim-baseline.md), section B2 (amendment A17): host `scp` to the `~/xfer/`
+runbook [03](03-victim-baseline.md), section B2 (amendment A23): host `scp` to the `~/xfer/`
 folder of the SIEM VM that is powered on, victim `scp` from it into `C:\soclab\`, SHA-256 hashes
 compared, then `rm -rf ~/xfer`. No file goes the other way in this runbook. Below, `<siem-user>@<siem-ip>` is the account on that SIEM VM as in runbook 03.
 
@@ -86,9 +86,25 @@ The enrollment key file (`client.keys`) stays on the victim and the manager; nev
 Templates: [lab/splunk/inputs.conf](../../lab/splunk/inputs.conf) and
 [lab/splunk/outputs.conf.example](../../lab/splunk/outputs.conf.example).
 
-Download the Universal Forwarder MSI for Windows x64 from splunk.com (your Splunk account; on the
-host, then into the victim during the NAT window, or directly in the victim's browser). Run the
-installer interactively:
+Choose the forwarder version first (amendment A16). The newest forwarder is not automatically the
+right one: the victim is Windows 10, and the forwarder must be supported with the Splunk
+Enterprise version that runbook 07 installed. Pick the newest Universal Forwarder version that
+passes both checks:
+
+VERIFY: that the system requirements of the Universal Forwarder version you pick list Windows 10
+(x64) as a supported operating system, against the Universal Forwarder "System requirements"
+page for that version.
+
+VERIFY: that this forwarder version is supported with the installed indexer version (the Splunk
+Enterprise version in `versions.md`), against Splunk's forwarder-to-indexer compatibility table.
+
+Paste in chat the chosen forwarder version and one line of reason (for example "newest version
+that lists Windows 10; compatible with indexer x.y"); both go into `versions.md`. If no version
+passes both checks, stop and report it.
+
+Download that Universal Forwarder MSI for Windows x64 from splunk.com (your Splunk account; on
+the host, then into the victim during the NAT window, or directly in the victim's browser). Run
+the installer interactively:
 
 - accept the licence;
 - choose the on-premises Splunk Enterprise option;
@@ -251,6 +267,8 @@ VERIFY: the executable paths against each vendor's Windows installation page.
 - Wazuh agent on Windows: https://documentation.wazuh.com/current/installation-guide/wazuh-agent/wazuh-agent-package-windows.html
 - Wazuh `localfile` and Windows event channels: https://documentation.wazuh.com/current/user-manual/reference/ossec-conf/localfile.html
 - Splunk Universal Forwarder on Windows: https://docs.splunk.com/Documentation/Forwarder
+- Universal Forwarder system requirements: https://docs.splunk.com/Documentation/Forwarder/latest/Forwarder/Systemrequirements
+- Compatibility between forwarders and Splunk Enterprise indexers: https://docs.splunk.com/Documentation/Forwarder/latest/Forwarder/Compatibilitybetweenforwardersandindexers
 - Splunk Windows event log inputs (`inputs.conf`): https://docs.splunk.com/Documentation/Splunk/latest/Admin/Inputsconf
 - Install standalone Elastic Agents: https://www.elastic.co/docs/reference/fleet/install-standalone-elastic-agent
 - Elastic Agent standalone configuration: https://www.elastic.co/docs/reference/fleet/elastic-agent-reference-yaml

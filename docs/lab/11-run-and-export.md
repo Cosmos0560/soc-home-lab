@@ -6,7 +6,7 @@ export recipe for each SIEM, screenshots, the `inbox/` layout and `run.yaml` (te
 
 Two rules hold for every run:
 
-- No file leaves the victim directly (amendments A5, A17). Evidence comes from the SIEM: exported
+- No file leaves the victim directly (amendments A5, A23). Evidence comes from the SIEM: exported
   in the host browser, or with `scp` from the SIEM VM to the host. You write `run.yaml` on the
   host. The victim runs no server; the few files that must cross (such as `showdetails.txt` in
   Phase 3) go through the SIEM VM's `~/xfer/` folder as in runbook
@@ -97,9 +97,9 @@ index=soclab host=win10-victim earliest="11/11/2026:12:00:00" latest="11/11/2026
 
 For a technique run, add the project's search from `conversions/splunk/<rule>.spl` (Phase 3).
 Then Export (the export button under the search bar) -> Format: JSON -> file name `events.json`
--> Export, and save it into `inbox/<technique-key>/splunk/`. For `alerts.json`, export the
-triggered alerts of the saved search for the same window, or, with a Free licence, the results of
-the saved search for the window (PLAN.md D5).
+-> Export, and save it into `inbox/<technique-key>/splunk/`. Splunk runs with the Free licence
+for the whole project (amendment A14), which has no alerts: `alerts.json` is the result of the
+project's committed search, run ad hoc or as a saved search, for the same window (PLAN.md D5).
 
 VERIFY: the `earliest`/`latest` time format and the export dialog against the Splunk Search
 Reference and "Export search results" for your Splunk version.
@@ -166,7 +166,7 @@ say whether telemetry existed (Phase 4).
 - Crop to the SIEM's own content area: no browser tabs, address bar, bookmarks, profile picture,
   taskbar, clock, notifications or other windows.
 - Never a login page, a settings page that shows a secret, or `.env`.
-- Never a screenshot of the VMware window or any VMware dialog (amendment A19): it shows host
+- Never a screenshot of the VMware window or any VMware dialog (amendment A25): it shows host
   paths, VM display names and settings. Evidence screenshots show the SIEM's own content area only.
 - Only `index=soclab` in Splunk searches.
 - PNG only, named `01-alert.png`, `02-query.png`, `03-event.png` (optional).

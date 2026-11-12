@@ -27,9 +27,15 @@ Never paste any of these passwords in chat or into a file in the repository.
 
 ## 2. Host name, time zone, time sync
 
+The host name is not changed (amendment A18): it is the one reported in sitting 1 (runbook 01,
+section 0), which Claude adds to the sanitizer allowlist in Phase 2b. The static address
+10.10.56.20 is set first, with the recipe that runbook 01, section 4, gets in Phase 2b (amendment
+A21).
+
 Runs on: Wazuh VM
 ```bash
-sudo hostnamectl set-hostname wazuh
+hostname
+ip -br addr
 sudo timedatectl set-timezone UTC
 timedatectl
 ```

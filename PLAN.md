@@ -331,7 +331,7 @@ upgraded:
 |---|---|---|---|
 | Windows 10 victim | 6 GB (set exactly) | 2-4 | from 6.1 GB, 4 vCPU |
 | One SIEM VM (Wazuh OVA, Splunk or Elastic) | 8 GB | 4 | none |
-| Kali | 3 GB | 4 | down from 8 GB; powered on only for the T1110.001 runs |
+| Kali | 3 GB | 2 | down from 8 GB, 4 vCPU; powered on only for the T1110.001 runs |
 | **Scenario total** | **14 GB; 17 GB for T1110.001** | | about 18 GB left for the host, about 15 GB during the T1110.001 runs |
 
 The T1110.001 runs are 1 GB over the 16 GB budget of the first draft; that is the consequence of

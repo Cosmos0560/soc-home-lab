@@ -13,7 +13,7 @@ NAT, disconnected).
 ### A1. Time sync (host, VM powered off)
 
 In VM -> Settings -> Options -> VMware Tools: "Synchronize guest time with host" on (PLAN.md D26,
-A10). The memory and processor change comes later, in A6, after the updates (amendment A18).
+A10). The memory and processor change comes later, in A6, after the updates (amendment A24).
 
 VERIFY: the name and place of the time synchronisation option match the VMware Workstation Pro
 documentation for your Workstation version.
@@ -46,7 +46,7 @@ Add-LocalGroupMember -Group "Users" -Member "labuser"
 Remove-Variable pw
 ```
 
-Sign out and sign in as `labadmin` (amendment A18). Do not continue until this prints
+Sign out and sign in as `labadmin` (amendment A24). Do not continue until this prints
 `win10-victim\labadmin` and the second line lists `Administrators`:
 
 Runs on: victim (PowerShell, signed in as labadmin)
@@ -73,11 +73,11 @@ Get-CimInstance Win32_UserProfile | Where-Object { -not $_.Special } | Format-Ta
 Expected: enabled accounts `labadmin` and `labuser` (plus the built-in disabled ones); profiles
 only for `labadmin` (and `labuser` once it has logged on).
 
-### A5. Updates (NAT window, before the RAM is reduced)
+### A5. Updates (NAT window, before the RAM is set)
 
 Connect Network Adapter 2 (NAT), run Windows Update until nothing is left, reboot, then
 disconnect Network Adapter 2 again and check that there is no default route. The VM still has its
-original RAM here, because updating is the slow, memory-hungry part (amendment A18).
+original RAM here, because updating is the slow, memory-hungry part (amendment A24).
 
 Runs on: victim (PowerShell)
 ```powershell
@@ -88,9 +88,11 @@ Expected: no output.
 
 ### A6. Memory and processors (host, VM powered off)
 
-Shut the victim down. In VM -> Settings: Memory 4096 MB; Processors 2. Boot it again.
+Shut the victim down. In VM -> Settings: Memory 6144 MB, which is exactly 6 GB (it is about 6.1 GB
+today; amendment A20); Processors 2 to 4 (it has 4 today: keep them unless the host gets slow
+during a run). Boot it again.
 
-### A7. Victim time zone UTC (required, amendment A18)
+### A7. Victim time zone UTC (required, amendment A24)
 
 The Windows time zone does not change event timestamps (they are stored in UTC), but setting it
 to UTC makes Event Viewer and the Atomic execution log read the same as the SIEMs, so the run
@@ -116,7 +118,7 @@ Get-ComputerInfo -Property OsName, OsVersion, OsBuildNumber, WindowsVersion
 
 ## Part B: logging, firewall rule, lockout
 
-### B1. The OpenSSH client, and no server (amendment A17)
+### B1. The OpenSSH client, and no server (amendment A23)
 
 The victim never runs a server. Its only tool for moving files is the Windows built-in OpenSSH
 client (`scp`), used outbound towards a SIEM VM (B2). Check that the client is present and that
@@ -137,7 +139,7 @@ OpenSSH Client), never the server.
 VERIFY: the capability names and the client's install location against Microsoft's "Get started
 with OpenSSH for Windows" page for the victim's Windows build.
 
-### B2. Moving files into and out of the victim (amendment A17)
+### B2. Moving files into and out of the victim (amendment A23)
 
 No shared folders, drag-and-drop, SMB share or SSH server exist on the victim (A5). Every file
 that has to cross goes through the SIEM VM that is powered on, in a per-transfer folder `~/xfer/`
@@ -149,9 +151,11 @@ of its lab user, and `~/xfer/` is deleted afterwards:
 Use any SIEM VM that is powered on and has its SSH server running: the Splunk VM
 (`hasker@10.10.56.30`), the Elastic VM (`hasker@10.10.56.40`), or the Wazuh VM with its own login
 user (`<wazuh-user>@10.10.56.20`). Below, `<siem-user>@<siem-ip>` stands for that account. If
-`ufw` is active on the SIEM VM, it must allow SSH from the host and the victim only:
+`ufw` is active on the SIEM VM, it must allow SSH from the host and the victim only. On the Splunk
+VM these two rules already exist (runbook 07, section 1, which is done before the first transfer;
+never add a wider rule there, amendment A15); on the Elastic VM add them:
 
-Runs on: Splunk VM, Elastic VM
+Runs on: Elastic VM
 ```bash
 sudo ufw status
 sudo ufw allow from 10.10.56.1 to any port 22 proto tcp

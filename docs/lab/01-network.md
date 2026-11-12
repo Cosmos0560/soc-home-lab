@@ -1,26 +1,47 @@
 # 01 Network: VMnet10 and two NICs per VM
 
 Goal (PLAN.md D10): a host-only network `VMnet10`, 10.10.56.0/24, no VMware DHCP, with the host
-adapter on 10.10.56.1. Every lab VM has NIC 1 on VMnet10 with a static address and NIC 2 on NAT,
-disconnected except during an update window. Attack runs then never have a route to the internet
-or the home LAN.
+adapter on 10.10.56.1. NIC rules for every lab VM (amendment A21): NIC 1 on VMnet10 with a static
+address and no gateway, always connected; NIC 2 on VMware NAT with DHCP (192.168.35.0/24),
+connected only in update windows. Attack runs then never have a route to the internet or the home
+LAN. 192.168.35.0/24 is VMware's NAT network, not the home LAN; NAT addresses change and are not
+recorded anywhere.
 
 | VM | Hostname | VMnet10 address |
 |---|---|---|
 | host adapter | - | 10.10.56.1 |
-| victim | `win10-victim` | 10.10.56.10 |
-| Wazuh | `wazuh` | 10.10.56.20 |
-| Splunk | `splunk` | 10.10.56.30 |
-| Elastic | `elastic` | 10.10.56.40 |
-| Kali | `kali` | 10.10.56.50 |
+| victim | `win10-victim` (set in runbook 03) | 10.10.56.10 |
+| Wazuh | as found; reported in section 0 | 10.10.56.20 |
+| Splunk | `splunk-server` (kept, amendment A18) | 10.10.56.30 |
+| Elastic | `elastic-siem` (kept, amendment A18) | 10.10.56.40 |
+| Kali | as found; reported in section 0 | 10.10.56.50 |
 
-No VMnet10 address has a gateway or a DNS server. Host names are set in the runbook of each VM
-(victim: 03, Elastic: 05, Splunk: 07, Wazuh: 08, Kali: 10).
+No VMnet10 address has a gateway or a DNS server. Only the victim is renamed (runbook 03); the
+other host names stay as they are.
 
-This runbook covers the four VMs that existed before the project: the victim, Wazuh, Splunk and
-Kali (amendment A18). The Elastic VM is a clone made for the project; its VMnet10 NIC and static
-address 10.10.56.40 are configured in runbook [05](05-elastic-vm.md), step 1c, which also runs
-the ping-matrix rows for 10.10.56.40. Until then the matrix below shows no reply from .40.
+This runbook covers the four VMs other than Elastic: the victim, Wazuh, Splunk and Kali
+(amendment A24). The Elastic VM's VMnet10 NIC and static address 10.10.56.40 are configured in
+runbook [05](05-elastic-vm.md), step 1b, which also runs the ping-matrix rows for 10.10.56.40.
+Until then the matrix below shows no reply from .40.
+
+## 0. As found, and what to bring back (amendments A18, A19, A21)
+
+As the owner found the lab: all VMs are on VMware NAT only (192.168.35.0/24, DHCP) and VMnet10
+does not exist yet. Before changing anything, read these values on the Wazuh VM and on Kali:
+
+Runs on: Wazuh VM, Kali
+```bash
+hostname
+whoami
+cat /etc/os-release
+systemctl is-active NetworkManager systemd-networkd
+```
+
+Paste in chat, for each of the two VMs: the host name, the login user name, the `/etc/os-release`
+lines `NAME` and `VERSION`, and the two `is-active` answers. Claude adds the host names and login
+users to the sanitizer allowlist in Phase 2b, and chooses the Wazuh OVA's static-address method
+from its `/etc/os-release` (section 4). If a host name or login user is a private word (a real
+name, an earlier course name), do not paste it: say so, and the VM is renamed instead.
 
 ## 1. Create VMnet10 (host)
 
@@ -63,26 +84,28 @@ Set-NetConnectionProfile -InterfaceAlias "VMware Network Adapter VMnet10" -Netwo
 If Windows lists no connection profile for the adapter, report it (an adapter without a profile
 is not classified at all).
 
-## 3. Neutral VMware names, then two NICs on each existing VM (host, VM powered off)
+## 3. VMware display names, then two NICs on each of the four VMs (host, VM powered off)
 
-Rename the VMware display name of all five VMs to `win10-victim`, `wazuh`, `splunk`, `elastic` and
-`kali` (amendment A15): right-click the VM in the library -> Settings -> Options -> General ->
-Virtual machine name. No earlier course name may appear in a window you later crop a screenshot
-from. Write each old display name into `.local/denylist.txt` on the host (never in the repository
-or in chat). The hostnames inside the VMs are renamed in their own runbooks: Splunk `splunk-server`
-to `splunk` (07, section 2), Elastic `elastic-siem` to `elastic` (05, step 1b), victim (03, A2),
-Kali (10, section 1), Wazuh (08).
+Look at the VMware display name of all five VMs (the library list and each VM's tab). None may
+contain an earlier course name (amendment A18). If one does, change it: right-click the VM in the
+library -> Settings -> Options -> General -> Virtual machine name; write the old display name
+into `.local/denylist.txt` on the host (never in the repository or in chat). Then say in chat
+"display names confirmed". The host names inside the VMs are not changed here: `splunk-server`
+and `elastic-siem` are kept, the victim is renamed in runbook 03, and the Wazuh VM's and Kali's
+are reported in section 0.
 
 VERIFY: the place of "Virtual machine name" against the VMware Workstation Pro documentation for
 your Workstation version.
 
-For each of the four existing VMs (victim, Wazuh, Splunk, Kali), in VM -> Settings:
+For each of the four VMs (victim, Wazuh, Splunk, Kali), in VM -> Settings (amendment A21):
 
 - Network Adapter (the first one): Custom: `VMnet10`; "Connect at power on" on.
 - Network Adapter 2 (Add -> Network Adapter if it does not exist): NAT; "Connected" off and
   "Connect at power on" off.
 
-If the existing first adapter is NAT, switch it to VMnet10 and add a new second adapter for NAT.
+Today every VM has one adapter, on NAT: switch it to VMnet10 and add a new second adapter for NAT.
+The Wazuh OVA keeps its hardware compatibility (6.5-7.x, amendment A20): do not accept an offer
+to upgrade the virtual hardware when you add the adapter.
 Note each adapter's MAC address (Network Adapter -> Advanced) to tell the interfaces apart inside
 the guest. Never write a MAC address into the repository.
 
@@ -112,8 +135,8 @@ No `-DefaultGateway`: VMnet10 has none.
 
 ### Splunk VM (Ubuntu), and the same recipe for the Elastic VM
 
-The Splunk VM runs Ubuntu Server 24.04.4. The Elastic VM follows this recipe too, but in runbook
-05, step 1c, after its clone has been verified.
+The Splunk VM runs Ubuntu Server 24.04.5. The Elastic VM follows this recipe too, but in runbook
+05, step 1b, after its clone has been verified.
 
 Find the interface names and MACs:
 
@@ -154,30 +177,57 @@ ip -br addr
 
 VERIFY: compare with the netplan documentation for your Ubuntu release (24.04 for both VMs).
 
-### Wazuh VM (OVA) and Kali (NetworkManager)
+The NAT interface is `optional: true` (amendment A21) so that a disconnected NAT NIC does not
+delay the boot: without it, `systemd-networkd-wait-online` waits for an address that never comes.
+The VMnet10 interface has no `routes` and no `nameservers` entry: no gateway, no DNS. Check after
+the next reboot with NAT disconnected:
+
+Runs on: Splunk VM, Elastic VM
+```bash
+systemd-analyze blame | head -n 5
+networkctl status --no-pager
+```
+
+Expected: no `systemd-networkd-wait-online.service` line of a minute or more at the top; the NAT
+interface is listed without an address. In an update window (NAT connected) it gets a DHCP
+address in 192.168.35.0/24 and `ip route` shows a default route through it.
+
+VERIFY: the `optional: true` key and its effect on `systemd-networkd-wait-online` against the
+netplan reference for the netplan version of Ubuntu 24.04.
+
+### Kali (NetworkManager)
 
 Check which network service is active first:
 
-Runs on: Wazuh VM, Kali
+Runs on: Kali
 ```bash
 systemctl is-active NetworkManager systemd-networkd
 ip -br link
 ```
 
 If NetworkManager is active, add a static connection on the VMnet10 interface (the example
-assumes `eth0`; use the name from `ip -br link`; `10.10.56.20/24` on Wazuh, `10.10.56.50/24` on
-Kali):
+assumes `eth0`; use the name from `ip -br link`):
 
-Runs on: Wazuh VM, Kali (with sudo)
+Runs on: Kali (with sudo)
 ```bash
-sudo nmcli connection add type ethernet ifname eth0 con-name vmnet10 ipv4.method manual ipv4.addresses 10.10.56.20/24 ipv6.method disabled
+sudo nmcli connection add type ethernet ifname eth0 con-name vmnet10 ipv4.method manual ipv4.addresses 10.10.56.50/24 ipv6.method disabled
 sudo nmcli connection up vmnet10
 ip -br addr
 ```
 
-VERIFY: the Wazuh OVA's operating system and network service are those described in the Wazuh
-virtual machine documentation for the OVA version in `versions.md`. If NetworkManager is not
-active on the OVA, stop and report what `systemctl is-active` printed.
+No `ipv4.gateway`: VMnet10 has none. If NetworkManager is not active on Kali, stop and report
+what `systemctl is-active` printed.
+
+### Wazuh VM (OVA): not yet (amendment A21)
+
+The Wazuh OVA's static-address method is not chosen yet: it depends on the operating system
+inside the OVA. In sitting 1 only add the two adapters (section 3) and report the values of
+section 0. Claude writes the recipe for 10.10.56.20 here in Phase 2b, from the `/etc/os-release`
+you report; the address is then set at the start of the Wazuh sitting (runbook 08). Until then
+10.10.56.20 gives no reply in the ping matrix, and the Wazuh VM is not used.
+
+VERIFY: the Wazuh OVA's operating system and network service against the Wazuh virtual machine
+documentation for the OVA version in `versions.md` (4.14.7), once the recipe exists.
 
 ## 5. Verification
 
@@ -222,7 +272,9 @@ Expected:
 | 10.10.56.10 (victim) | no reply: the victim's Public profile blocks inbound ping (A1 opens only TCP 445 from Kali) |
 | Linux VMs that are powered on | reply |
 | VMs that are powered off | no reply |
-| 10.10.56.40 (Elastic) before runbook 05, step 1c | no reply: its VMnet10 NIC is not configured yet; the ping rows for .40 are run there |
+| 10.10.56.40 (Elastic) before runbook 05, step 1b | no reply: its VMnet10 NIC is not configured yet; the ping rows for .40 are run there (amendment A24) |
+| 10.10.56.20 (Wazuh) before its static address is set | no reply: the method is chosen in Phase 2b (amendment A21) |
+| 10.10.56.30 (Splunk) after runbook 07, section 1 | reply to ping only if `ufw` allows it; the port checks of runbook 07, section 7, are what counts |
 
 Report any other result. "No reply" from the victim is expected and is not fixed with another
 firewall rule: the victim baseline adds exactly one inbound rule (A1).

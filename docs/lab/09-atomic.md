@@ -7,7 +7,7 @@ inside the victim. Claude never runs them, on the host or anywhere else.
 
 Script: [lab/victim/defender-lab-mode.ps1](../../lab/victim/defender-lab-mode.ps1).
 
-The order matters (amendment A18). Defender quarantines parts of the atomics folder if it is
+The order matters (amendment A24). Defender quarantines parts of the atomics folder if it is
 downloaded while Defender is still scanning it, so: Tamper Protection off, then the path exclusion
 for `C:\AtomicRedTeam`, then the NAT window with the downloads, then NAT disconnected, and only
 then real-time protection off.
@@ -96,7 +96,7 @@ Phase 3 continues here: the procedures then add `Invoke-AtomicTest <technique> -
 for the six victim techniques and `-GetPrereqs` for the chosen test GUIDs, still in the NAT
 window. The `-ShowDetailsBrief` output is saved on the victim as `C:\soclab\showdetails.txt` and
 reaches the host as `inbox/atomics/showdetails.txt` through the SIEM-VM route of runbook 03,
-section B2, in the victim -> host direction (amendment A17); the transfer folder is deleted
+section B2, in the victim -> host direction (amendment A23); the transfer folder is deleted
 afterwards.
 
 ## 5. Disconnect NAT
