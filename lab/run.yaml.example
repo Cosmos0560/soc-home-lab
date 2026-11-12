@@ -16,9 +16,6 @@ technique: null
 siem: wazuh
 # wazuh-agent | splunk-uf | elastic-agent (the one that matches siem)
 agent: wazuh-agent
-# Splunk runs only (A13): enterprise-trial | free. Required when siem is splunk; null (or leave the
-# line out) for wazuh and elastic. The write-up says which licence each Splunk run had.
-siem_licence: null
 procedure:
   # atomic | manual | fieldcheck
   kind: fieldcheck

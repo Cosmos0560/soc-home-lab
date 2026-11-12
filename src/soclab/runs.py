@@ -1,12 +1,11 @@
-"""`run.yaml`: the owner's record of one lab run (PLAN.md D18, D26, A2, A5, A10, A13).
+"""`run.yaml`: the owner's record of one lab run (PLAN.md D18, D26, amendments A2, A5, A10).
 
 The owner writes it on the host from `lab/run.yaml.example`. It says which technique ran against
 which SIEM, when (UTC, read from the Atomic execution log on the victim's screen, from Kali's
 clock, or from the victim's clock for the field check), what the owner observed, and that the
 run checklist held (NAT disconnected, only this SIEM's agent running, UIs in UTC, time sync
-checked). A Splunk run also says which Splunk licence it had (A13). Error messages name fields
-and expectations, never the values found: run records pass through the sanitizer, whose output
-may end up in public CI logs."""
+checked). Error messages name fields and expectations, never the values found: run records pass
+through the sanitizer, whose output may end up in public CI logs."""
 
 from __future__ import annotations
 
@@ -35,8 +34,6 @@ AGENTS = {Siem.WAZUH: "wazuh-agent", Siem.SPLUNK: "splunk-uf", Siem.ELASTIC: "el
 REQUIRED_TRUE = ("nat_disconnected", "only_this_agent_running", "ui_timezone_utc", "time_synced")
 CHECKLIST_KEYS = (*REQUIRED_TRUE, "defender_lab_mode")
 RUN_OUTCOMES = (Outcome.DETECTED, Outcome.PARTIAL, Outcome.NOT_DETECTED, Outcome.PREVENTED)
-# Optional in the file (a Wazuh or Elastic run may leave it out); required when siem is splunk.
-LICENCE_KEY = "siem_licence"
 KEYS = frozenset(
     {
         "schema",
@@ -45,7 +42,6 @@ KEYS = frozenset(
         "technique",
         "siem",
         "agent",
-        LICENCE_KEY,
         "procedure",
         "start_utc",
         "end_utc",
@@ -67,13 +63,6 @@ class RunKind(StrEnum):
     FIELDCHECK = "fieldcheck"
 
 
-class SplunkLicence(StrEnum):
-    """The Splunk licence a run had (A13, D5): the trial has alerts, Free does not."""
-
-    ENTERPRISE_TRIAL = "enterprise-trial"
-    FREE = "free"
-
-
 class TimeSource(StrEnum):
     ATOMIC_LOG = "atomic-execution-log"
     KALI_CLOCK = "kali-clock"
@@ -87,7 +76,6 @@ class RunRecord:
     technique: str | None
     siem: Siem
     agent: str
-    siem_licence: SplunkLicence | None
     kind: RunKind
     atomic_guid: str | None
     runs_on: RunsOn
@@ -143,7 +131,7 @@ def _load(text: str) -> Mapping[str, Any]:
         raise RunSchemaError([f"not valid YAML{line}"]) from None
     if not isinstance(data, dict):
         raise RunSchemaError(["must be a YAML mapping"])
-    missing = sorted(KEYS - {LICENCE_KEY} - data.keys())
+    missing = sorted(KEYS - data.keys())
     unknown = sorted(str(key) for key in data.keys() - KEYS)
     if missing or unknown:
         raise RunSchemaError(
@@ -170,20 +158,6 @@ def _identity(data: Mapping[str, Any], problems: list[str]) -> tuple[str, str | 
         problems.append("`technique_key` must be `_fieldcheck` or the mapping key of `technique`")
         key = ""
     return key, technique, siem
-
-
-def _licence(
-    data: Mapping[str, Any], siem: Siem | None, problems: list[str]
-) -> SplunkLicence | None:
-    value = data.get(LICENCE_KEY)
-    if siem is Siem.SPLUNK:
-        licence = _enum(SplunkLicence, value, LICENCE_KEY, problems)
-        if licence is None:
-            problems[-1] += " (required for a Splunk run, A13)"
-        return licence
-    if value is not None:
-        problems.append(f"`{LICENCE_KEY}` must be null or left out unless `siem` is splunk")
-    return None
 
 
 def _procedure(
@@ -233,7 +207,6 @@ def parse_run(text: str) -> RunRecord:
     problems: list[str] = []
     key, technique, siem = _identity(data, problems)
     fieldcheck = key == FIELDCHECK_KEY
-    licence = _licence(data, siem, problems)
     kind, guid, runs_on = _procedure(data["procedure"], fieldcheck, problems)
     start = _time(data["start_utc"], "start_utc", problems)
     end = _time(data["end_utc"], "end_utc", problems)
@@ -271,7 +244,6 @@ def parse_run(text: str) -> RunRecord:
         technique=technique,
         siem=siem,
         agent=str(data["agent"]),
-        siem_licence=licence,
         kind=kind,
         atomic_guid=guid,
         runs_on=runs_on,

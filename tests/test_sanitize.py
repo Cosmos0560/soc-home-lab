@@ -317,21 +317,11 @@ def test_a_rerun_replaces_its_own_files_and_keeps_other_entries(tmp_path: Path) 
 
 def run_for(siem: str) -> str:
     agents = {"wazuh": "wazuh-agent", "splunk": "splunk-uf", "elastic": "elastic-agent"}
-    licence = "free" if siem == "splunk" else "null"  # a Splunk run must name its licence (A13)
     return (
         RUN_EXAMPLE.replace("R-FIELDCHECK-wazuh-", f"R-FIELDCHECK-{siem}-")
         .replace("siem: wazuh", f"siem: {siem}")
         .replace("agent: wazuh-agent", f"agent: {agents[siem]}")
-        .replace("siem_licence: null", f"siem_licence: {licence}")
     )
-
-
-def test_a_splunk_run_keeps_its_licence_through_the_sanitizer(tmp_path: Path) -> None:
-    root = make_root(tmp_path)
-    source = write_inbox(root, {"events.json": "[]"}, siem="splunk", run=run_for("splunk"))
-    sanitize(root, source, out_dir(root, siem="splunk"))
-    written = yaml.safe_load((out_dir(root, siem="splunk") / "run.yaml").read_text())
-    assert written["siem_licence"] == "free"
 
 
 def test_elastic_runs_drop_agent_and_host_ids(tmp_path: Path) -> None:

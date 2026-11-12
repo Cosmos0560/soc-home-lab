@@ -73,6 +73,8 @@ def test_a8_address_policy(address: str, kept: bool) -> None:
     [
         ("WIN10-VICTIM", True),
         ("kali", True),
+        ("splunk-server", True),
+        ("Elastic-SIEM", True),
         ("labuser", True),
         ("hasker", True),
         ("Hasker", True),
@@ -86,6 +88,9 @@ def test_a8_address_policy(address: str, kept: bool) -> None:
         ("DWM-x", False),
         ("labtemp", False),
         ("hasker2", False),
+        ("splunk", False),
+        ("elastic", False),
+        ("splunk-server2", False),
         ("DESKTOP-ABC123", False),
         ("Administrator", False),
     ],
