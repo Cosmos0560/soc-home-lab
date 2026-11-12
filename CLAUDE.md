@@ -183,7 +183,7 @@ no `wsl --install`, `--update`, `--unregister`, `--set-version`).
   literal placeholder `CHANGE_ME`; real values live in the VM's local `.env` or the owner's
   password manager. Vendor default credentials (the Wazuh OVA's included) are never written
   either; runbooks say "the documented default credentials" (PLAN.md A11).
-- No file leaves the victim directly (PLAN.md A5, A17): no shared folders, drag-and-drop, SMB
+- No file leaves the victim directly (PLAN.md A5, A23): no shared folders, drag-and-drop, SMB
   share or SSH server on the victim; it is only ever an SSH client (Windows built-in OpenSSH
   client). Victim telemetry reaches the host only through SIEM exports. Files that must cross
   (victim scripts, agent configs, the lab CA, `showdetails.txt`) go through the SIEM VM that is
@@ -191,9 +191,14 @@ no `wsl --install`, `--update`, `--unregister`, `--set-version`).
   to the SIEM VM then victim `scp` from it, or the reverse. The owner writes `run.yaml` on the
   host with UTC times read from the Atomic execution log on the victim's screen.
 - The lab password for T1110.001 is appended to the Kali copy of `lab/kali/wordlist.txt` by the
-  owner at run time and never committed (PLAN.md A2). The Splunk VM's old name lives only in
-  `.local/denylist.txt`, never in the repository (PLAN.md A9, A15). Splunk is installed by the
-  owner (runbook 07, PLAN.md A13); the admin password is set at first start and never written.
+  owner at run time and never committed (PLAN.md A2). Any old VMware display name with an earlier
+  course name lives only in `.local/denylist.txt`, never in the repository (PLAN.md A9, A18); the
+  host names `splunk-server` and `elastic-siem` are kept and are public. Splunk is reinstalled by
+  the owner (runbook 07, PLAN.md A14) and runs with the Free licence for the whole project; the
+  admin account is created at first start through `user-seed.conf` and never written here.
+- Splunk Free has no authentication (PLAN.md A15, threat T13): runbook 07's `ufw` rules on the
+  Splunk VM are the access control, and a runbook change must never widen them.
+- The Ubuntu VMs stay on 24.04.x (PLAN.md A22): no runbook runs `do-release-upgrade`.
 
 ## 6. Content invariants (each enforced by `python -m soclab check` and a named test)
 
@@ -238,7 +243,7 @@ no `wsl --install`, `--update`, `--unregister`, `--set-version`).
    Anything outside the SIEM's own content area (taskbar, browser tabs, bookmarks, profile
    avatars, other windows) is a reason to ask the owner for a new crop, not to commit. A
    screenshot of the VMware window is never evidence (it shows host paths and VM names): ask for
-   the SIEM's own view instead (PLAN.md A19).
+   the SIEM's own view instead (PLAN.md A25).
 3. If a hygiene or denylist check fails, report the file, line and check name, then fix the
    content or the sanitizer. Never add an allowlist entry to make it pass.
 4. Never write a string that looks like a real credential (vendor sample keys included) into
