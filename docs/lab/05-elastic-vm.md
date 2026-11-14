@@ -59,14 +59,31 @@ filesystem is about 77 GB. The host name is kept: nothing is renamed. Paste in c
 ### 1b. VMnet10 NIC and the static address 10.10.56.40 (amendment A24)
 
 The Elastic VM is not covered by runbook 01 (that runbook handles the other four VMs). The VM is
-on NAT only today. In VM -> Settings (NIC rules of amendment A21): Network Adapter (the first
-one) Custom `VMnet10`, "Connect at power on" on; Network Adapter 2 (add it) NAT, "Connected" and
-"Connect at power on" off. Boot the VM, then configure the static address as in runbook 01,
-section 4 ("Splunk VM (Ubuntu), and the same recipe for the Elastic VM"), with `10.10.56.40/24`
-and no gateway: find the interface names with `ip -br link`, write
-`/etc/netplan/60-vmnet10.yaml` with the NAT interface `optional: true`, remove the VMnet10
-interface from any other netplan file, then `sudo chmod 600`, `sudo netplan try`, `sudo netplan
-apply`.
+on NAT only today. In VM -> Settings, as on the other VMs in sitting 1: the existing Network
+Adapter stays on NAT; add Network Adapter 2 as Custom `VMnet10` with "Connect at power on" on.
+Boot the VM and read the interface names first:
+
+Runs on: Elastic VM
+```bash
+ip -br link
+```
+
+Then use the pattern that worked on the Splunk VM (runbook 01, section 4): a separate netplan
+file, so cloud-init's `/etc/netplan/50-cloud-init.yaml` stays untouched, written as one line of
+flow-style YAML (owner decision S1-6; an indented multi-line file lost its indentation when typed
+on the Splunk VM). Replace `NAT_IF` and `LAB_IF` with the names from `ip -br link`; on the Splunk
+VM, of which this VM is a clone, they are `ens33` (NAT) and `ens37` (VMnet10), but read them here:
+
+Runs on: Elastic VM
+```bash
+echo 'network: {version: 2, ethernets: {NAT_IF: {optional: true}, LAB_IF: {dhcp4: false, addresses: [10.10.56.40/24]}}}' | sudo tee /etc/netplan/60-vmnet10.yaml
+sudo chmod 600 /etc/netplan/60-vmnet10.yaml
+sudo netplan generate
+sudo netplan apply
+```
+
+No gateway and no DNS on the VMnet10 interface. Disconnect NAT afterwards (VM -> Removable
+Devices -> Network Adapter -> Disconnect).
 
 Then run the ping-matrix rows for 10.10.56.40 (the table in runbook 01, section 5, says which
 targets answer):

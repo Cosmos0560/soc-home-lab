@@ -107,25 +107,16 @@ Reference and "Export search results" for your Splunk version.
 ### Elastic
 
 On the Elastic VM, write the query to a file and run it with the `elastic` user (curl asks for the
-password), then copy the result to the host:
+password), then copy the result to the host. The file is written with `printf '%s\n'`, one
+argument per line of the file, not with a typed heredoc (owner decision S1-6); `python3 -m
+json.tool` then prints it back and fails if a quote or bracket was mistyped. A double quote or
+backslash inside the Lucene query is escaped with a backslash, as JSON requires; a query that
+contains a single quote cannot be typed this way: stop and report it.
 
 Runs on: Elastic VM (in ~/elastic)
 ```bash
-cat > query.json <<'JSON'
-{
-  "size": 100,
-  "sort": [{"@timestamp": "asc"}],
-  "query": {
-    "bool": {
-      "filter": [
-        {"range": {"@timestamp": {"gte": "2026-11-11T12:00:00Z", "lt": "2026-11-11T12:15:00Z"}}},
-        {"term": {"host.name": "win10-victim"}},
-        {"query_string": {"query": "<the Lucene query from conversions/elastic/<rule>.lucene>"}}
-      ]
-    }
-  }
-}
-JSON
+printf '%s\n' '{"size": 100, "sort": [{"@timestamp": "asc"}], "query": {"bool": {"filter": [' '{"range": {"@timestamp": {"gte": "2026-11-11T12:00:00Z", "lt": "2026-11-11T12:15:00Z"}}},' '{"term": {"host.name": "win10-victim"}},' '{"query_string": {"query": "<the Lucene query from conversions/elastic/<rule>.lucene>"}}' ']}}}' > query.json
+python3 -m json.tool query.json
 curl -s --cacert lab-ca.crt -u elastic -H "Content-Type: application/json" "https://10.10.56.40:9200/logs-*/_search" -d @query.json -o events.json
 curl -s --cacert lab-ca.crt -u elastic -H "Content-Type: application/json" "https://10.10.56.40:9200/.alerts-security.alerts-default/_search" -d @query-alerts.json -o alerts.json
 ```

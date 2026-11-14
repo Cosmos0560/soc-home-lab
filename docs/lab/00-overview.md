@@ -27,23 +27,30 @@ names where it runs: `host` (the Windows 11 laptop with VMware Workstation), `vi
 
 | VM | Hostname | VMnet10 address | RAM | vCPU | Notes |
 |---|---|---|---|---|---|
-| host adapter | - | 10.10.56.1 | - | - | Public firewall profile; browser and `scp` |
+| host adapter | - | 10.10.56.1 | - | - | not reachable from the lab VMs (checked from the victim, runbook 01, section 2); browser and `scp` |
 | Windows 10 victim | `win10-victim` | 10.10.56.10 | 6 GB | 2-4 | Sysmon, three agents, one running at a time |
-| Wazuh (OVA) | as found (reported in sitting 1) | 10.10.56.20 | 8 GB | 4 | manager, indexer, dashboard; hardware compatibility 6.5-7.x, not upgraded |
+| Wazuh (OVA) | `wazuh-server` | 10.10.56.20 | 8 GB | 4 | manager, indexer, dashboard; Amazon Linux 2023; hardware compatibility 6.5-7.x, not upgraded |
 | Splunk | `splunk-server` | 10.10.56.30 | 8 GB | 4 | existing Ubuntu Server 24.04.5 VM; Splunk Enterprise is reinstalled by runbook 07 (Free licence, `ufw`) |
 | Elastic | `elastic-siem` | 10.10.56.40 | 8 GB | 4 | full clone of the Splunk VM with Splunk removed (runbook 05 verifies it); Elasticsearch and Kibana in Docker |
-| Kali | as found (reported in sitting 1) | 10.10.56.50 | 3 GB | 2 | powered on only for T1110.001 |
+| Kali | `kali` | 10.10.56.50 | 6 GB | not reported | powered on only for T1110.001; lab work as the account `kali` |
 
-The host names `splunk-server` and `elastic-siem` are kept (amendment A18); only the victim is
-renamed. The VMware display names must contain no earlier course name; the owner confirms this in
-sitting 1. The lab Linux user on the Splunk and Elastic VMs is `hasker`. The Ubuntu VMs stay on
-24.04.x (amendment A22).
+The host names `splunk-server` and `elastic-siem` are kept (amendment A18) and the Wazuh VM is
+`wazuh-server` as shipped; the owner renamed Kali to `kali` in sitting 1, and the victim is
+renamed in runbook 03. The VMware display names must contain no earlier course name (the owner's
+confirmation is still open). The lab Linux users are `hasker` on the Splunk and Elastic VMs,
+`wazuh-user` on the Wazuh VM and `kali` on Kali (owner decisions S1-3, S1-4). The Ubuntu VMs stay
+on 24.04.x (amendment A22).
 
 Network (amendment A21): VMnet10 is a custom host-only network, 10.10.56.0/24, VMware DHCP off,
-with the host adapter on. Every VM has NIC 1 on VMnet10 with a static address and no gateway
-(always connected) and NIC 2 on VMware NAT with DHCP (192.168.35.0/24, VMware's NAT network, not
-the home LAN), connected only in update windows. One scenario is the victim plus one SIEM: 14 GB
-of RAM in total, 17 GB with Kali during the T1110.001 runs (amendment A20).
+with the host adapter on. Every VM has one NIC on VMnet10 with a static address and no gateway
+(always connected) and one on VMware NAT with DHCP (192.168.35.0/24, VMware's NAT network, not
+the home LAN), connected only in update windows. As built in sitting 1, the NAT adapter is the
+first one ("Network Adapter" in VMware's menus) and the VMnet10 adapter is the second. One
+scenario is the victim plus one SIEM: 14 GB of RAM in total, 20 GB of the host's 32 GB with Kali
+during the T1110.001 runs (owner decision S1-5; lower Kali to 4 GB if the host becomes slow).
+
+Small configuration files are written with `printf '%s\n' 'line' ...` or as one-line flow-style
+YAML, never with typed heredocs or multi-line indented YAML (owner decision S1-6).
 
 Splunk runs with the Free licence, which has no authentication: the Splunk VM's `ufw` rules
 (runbook 07, section 1) are the access control (amendment A15).
@@ -53,8 +60,8 @@ Splunk runs with the Free licence, which has no authentication: the Splunk VM's 
 Do the runbooks in this order. Each one says which snapshot to take at its end.
 
 1. [01 Network](01-network.md): values to bring back, VMware display names, VMnet10, the two NICs
-   and static addresses on the four VMs other than Elastic (the Elastic VM's NIC is done in 05;
-   the Wazuh OVA's static address waits for Phase 2b), checks.
+   and static addresses on the four VMs other than Elastic (the Elastic VM's NIC is done in 05),
+   checks. Done in sitting 1 (2026-11-14).
 2. [02 Snapshots](02-snapshots.md): snapshot names and the revert rules used by every runbook.
 3. [03 Victim baseline](03-victim-baseline.md): rename, lab accounts, updates, RAM, UTC, then
    (part B) the OpenSSH client check and file transfers, audit policy, PowerShell logging, the SMB
@@ -71,7 +78,7 @@ Do the runbooks in this order. Each one says which snapshot to take at its end.
    needs its SIEM to be ready.)
 9. [09 Atomic Red Team](09-atomic.md): Invoke-AtomicRedTeam and pinned atomics, Defender lab
    mode, NAT off; snapshot `S20-atomic-ready`.
-10. [10 Kali](10-kali.md): RAM 3 GB, netexec, the word list, installer ISOs disconnected on every VM;
+10. [10 Kali](10-kali.md): host name and lab account `kali`, netexec, the word list, installer ISOs disconnected on every VM;
     snapshot `K10-ready`.
 11. [11 Run and export](11-run-and-export.md): the per-run checklist, exports, screenshots,
     `run.yaml`, and the Phase 2 field check.

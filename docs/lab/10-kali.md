@@ -1,34 +1,57 @@
 # 10 Kali
 
-Kali is powered on only for T1110.001 (password guessing over SMB, PLAN.md D7 #1). It needs 3 GB
-of RAM for those runs (amendment A20), netexec, and the word list [lab/kali/wordlist.txt](../../lab/kali/wordlist.txt).
+Kali is powered on only for T1110.001 (password guessing over SMB, PLAN.md D7 #1). It needs
+netexec and the word list [lab/kali/wordlist.txt](../../lab/kali/wordlist.txt).
 
-Before you start: runbook [01](01-network.md) is done for Kali (static 10.10.56.50).
+Before you start: runbook [01](01-network.md) is done for Kali (static 10.10.56.50 on `eth1`;
+`eth0` is NAT).
 
-## 1. Hardware, name, time (host and Kali)
+## 1. Hardware, name, account, time (host and Kali)
 
-In VM -> Settings (VM powered off): Memory 3072 MB (down from 8 GB, amendment A20), Processors 2;
-Options -> VMware Tools -> "Synchronize guest time with host" on. The host name is not changed
-(amendment A18): it is the one reported in sitting 1 (runbook 01, section 0). Then in Kali:
+Memory (owner decision S1-5): Kali keeps 6 GB, because the owner also uses it outside the lab.
+The T1110.001 scenario is then victim 6 + SIEM 8 + Kali 6 = 20 GB of the host's 32 GB. Lower Kali
+to 4 GB (VM -> Settings -> Memory, VM powered off) if the host becomes slow. In VM -> Settings ->
+Options -> VMware Tools: "Synchronize guest time with host" on.
+
+Host name: the owner renamed Kali to `kali` in sitting 1 (2026-11-14); it is on the sanitizer
+allowlist (owner decision S1-3):
 
 Runs on: Kali
 ```bash
+sudo hostnamectl set-hostname kali
+```
+
+and the `127.0.1.1` line of `/etc/hosts` was changed to the new name with an editor.
+
+Account (owner decision S1-4): Kali keeps the owner's personal account for work outside the lab.
+All lab work on Kali is done as the separate account `kali`, which the owner created with the same
+groups. Log in as `kali` for everything in these runbooks; the personal account is never named in
+the repository, in chat or in `run.yaml`, and it is not on the allowlist, so the sanitizer would
+redact it. Check, then set the time zone:
+
+Runs on: Kali
+```bash
+whoami
 hostname
 sudo timedatectl set-timezone UTC
 timedatectl
 ```
 
-If the Kali account still uses the documented default credentials, change the password now
-(`passwd`) and keep it in your password manager.
+Expected: `kali` twice, and `Time zone: Etc/UTC` (or `UTC`). The password of `kali` lives only in
+your password manager.
 
 ## 2. netexec
+
+Reported in sitting 1: Kali 2026.2 (rolling) with netexec 1.5.1, installed with apt; the binary
+is `/usr/bin/nxc`, and `netexec` is the same program.
 
 Runs on: Kali
 ```bash
 netexec --version
+grep -E "^(VERSION|VERSION_ID)=" /etc/os-release
 ```
 
-If the command is missing, install it during a NAT window:
+If the command is missing (after a reinstall of Kali), install it during a NAT window:
 
 Runs on: Kali
 ```bash
@@ -37,14 +60,8 @@ sudo apt install -y netexec
 netexec --version
 ```
 
-VERIFY: the package name against the Kali tools page for netexec.
-
-Paste the netexec version in chat for `versions.md`, together with the Kali release:
-
-Runs on: Kali
-```bash
-grep -E "^(VERSION|VERSION_ID)=" /etc/os-release
-```
+Paste the netexec version and the Kali release in chat for `versions.md` if they differ from the
+values above.
 
 ## 3. The word list (amendment A2)
 
@@ -57,7 +74,7 @@ stop it again afterwards with `sudo systemctl stop ssh`):
 
 Runs on: host (PowerShell, in the repository folder)
 ```powershell
-scp lab/kali/wordlist.txt <kali-user>@10.10.56.50:
+scp lab/kali/wordlist.txt kali@10.10.56.50:
 ```
 
 Runs on: Kali
@@ -73,7 +90,9 @@ Expected: `20`.
 
 An installer ISO left in a VM's virtual CD/DVD drive stores a host path in the VM's settings,
 can be booted by mistake, and may show up in a window you later crop. Do this for all five VMs
-(victim, Wazuh, Splunk, Elastic, Kali), each powered off:
+(victim, Wazuh, Splunk, Elastic, Kali), each powered off. After sitting 1 (2026-11-14) it is
+done on the victim and on Kali; the Splunk and Elastic VMs are still to do, and the Wazuh VM
+was not reported:
 
 1. VM -> Settings -> CD/DVD (SATA or IDE).
 2. Untick "Connected" and "Connect at power on".

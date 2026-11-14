@@ -11,7 +11,7 @@ Snapshot -> Take Snapshot / Snapshot Manager).
 | victim | `S00-clean-os` | renamed host, lab accounts, original account removed, updates done, 6 GB RAM, UTC time zone, no ISO attached | runbook 03 |
 | victim | `S10-telemetry` | audit policy, PowerShell logging, firewall rule, lockout policy, Sysmon, three agents installed and set to Manual, all stopped | runbook 06 |
 | victim | `S20-atomic-ready` | Invoke-AtomicRedTeam, pinned atomics, Defender lab mode, NAT disconnected | runbook 09 |
-| Kali | `K10-ready` | 3 GB RAM, netexec, the word list without the lab password | runbook 10 |
+| Kali | `K10-ready` | host name and account `kali`, netexec, the word list without the lab password | runbook 10 |
 | Wazuh, Splunk, Elastic | `SIEM-ready` | ingestion from the victim works (Phase 2); retaken in Phase 3 after the project's rules are installed | runbooks 05, 07, 08 |
 
 Write each snapshot's date in [versions.md](versions.md) (paste it in chat).

@@ -6,7 +6,10 @@ project's custom rules go and how to read `alerts.json` and `archives.json`.
 
 Template: [lab/wazuh/manager-logall.xml](../../lab/wazuh/manager-logall.xml).
 
-Before you start: runbook [01](01-network.md) is done for this VM (static 10.10.56.20).
+Before you start: runbook [01](01-network.md) is done for this VM. Its static address
+10.10.56.20 on `eth1` was set in sitting 1 (2026-11-14, owner decision S1-2); nothing about the
+network is left for this runbook. The VM runs Amazon Linux 2023, host name `wazuh-server`,
+login user `wazuh-user`.
 
 ## 1. Replace the default passwords first
 
@@ -14,8 +17,9 @@ The OVA ships with the documented default credentials for the operating system a
 the Wazuh indexer, dashboard and API users. Change all of them before anything else, and keep the
 new ones in your password manager:
 
-1. Log in on the VM console with the documented default credentials and set a new password for
-   that account with `passwd`.
+1. The operating system account `wazuh-user`: the owner replaced its documented default
+   password in sitting 1. If that has not been done, log in on the VM console and set a new
+   password with `passwd` before anything else.
 2. Change the Wazuh indexer and API user passwords with the Wazuh passwords tool, as described in
    "Password management" for your Wazuh version. The tool prints the new passwords once; copy them
    straight into your password manager and clear the screen.
@@ -27,10 +31,9 @@ Never paste any of these passwords in chat or into a file in the repository.
 
 ## 2. Host name, time zone, time sync
 
-The host name is not changed (amendment A18): it is the one reported in sitting 1 (runbook 01,
-section 0), which Claude adds to the sanitizer allowlist in Phase 2b. The static address
-10.10.56.20 is set first, with the recipe that runbook 01, section 4, gets in Phase 2b (amendment
-A21).
+The host name is not changed (amendment A18): it is `wazuh-server`, as shipped, and is on the
+sanitizer allowlist together with the login user `wazuh-user` (owner decision S1-3). Check that
+`eth1` still has 10.10.56.20:
 
 Runs on: Wazuh VM
 ```bash
