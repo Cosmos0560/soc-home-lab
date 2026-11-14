@@ -23,7 +23,7 @@ if ($env:COMPUTERNAME -ne 'WIN10-VICTIM') {
 
 $routes = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue)
 if ($routes.Count -gt 0) {
-    throw 'A default route exists: disconnect the NAT adapter (Network Adapter 2) first.'
+    throw 'A default route exists: disconnect the NAT adapter first.'
 }
 
 $status = Get-MpComputerStatus

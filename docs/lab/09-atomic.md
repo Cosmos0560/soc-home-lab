@@ -48,7 +48,7 @@ Defender PowerShell module reference.
 
 ## 4. NAT window: modules and atomics
 
-Connect Network Adapter 2 (NAT), then install the modules:
+Connect the NAT adapter (Network Adapter, the first one), then install the modules:
 
 Runs on: victim (elevated PowerShell)
 ```powershell
@@ -101,7 +101,7 @@ afterwards.
 
 ## 5. Disconnect NAT
 
-Untick "Connected" on Network Adapter 2, then check:
+Disconnect the NAT adapter (VM -> Removable Devices -> Network Adapter -> Disconnect), then check:
 
 Runs on: victim (PowerShell)
 ```powershell

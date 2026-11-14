@@ -7,11 +7,14 @@ import pytest
 
 from soclab.runbooks import (
     OVERVIEW,
+    SPLUNK_FIREWALL_RULES,
+    SPLUNK_RUNBOOK,
     check_runbook_set,
     check_runbooks,
     is_runbook,
     lint_runbook,
     relative_links,
+    splunk_firewall_findings,
     verify_count,
 )
 from tests.helpers import PROJECT_ROOT
@@ -273,4 +276,94 @@ def test_a_resolving_link_outside_the_overview_does_not_count_as_an_overview_lin
     texts["docs/lab/01-network.md"] += "\n[self](01-network.md)\n"
     assert set_messages(texts, files) == [
         ("docs/lab/01-network.md", "runbook is not linked from 00-overview")
+    ]
+
+
+# -- Splunk firewall rules (threat T13, amendment A15) ------------------------------------------
+
+SECTION_1 = "## 1. Firewall first"
+
+
+def firewall_runbook(
+    rules: tuple[tuple[str, str], ...] = SPLUNK_FIREWALL_RULES,
+    extra: str = "",
+    deny: str = "sudo ufw default deny incoming",
+    title: str = SECTION_1,
+) -> str:
+    allows = "".join(f"sudo ufw allow from {s} to any port {p} proto tcp\n" for s, p in rules)
+    code = f"{deny}\nsudo ufw default allow outgoing\n{allows}{extra}sudo ufw enable"
+    return runbook(f"{title}\n\n{block('Runs on: Splunk VM', code, 'bash')}")
+
+
+def firewall_messages(text: str) -> list[str]:
+    return [finding.message for finding in splunk_firewall_findings(SPLUNK_RUNBOOK, text)]
+
+
+def test_the_five_t13_rules_pass() -> None:
+    assert firewall_messages(firewall_runbook()) == []
+
+
+def test_the_firewall_section_may_be_the_last_one() -> None:
+    text = firewall_runbook().split("## Sources", 1)[0]
+    assert "\n## " not in text.split(SECTION_1, 1)[1]
+    assert firewall_messages(text) == []
+
+
+@pytest.mark.parametrize("dropped", range(len(SPLUNK_FIREWALL_RULES)))
+def test_a_missing_t13_rule_is_refused(dropped: int) -> None:
+    source, port = SPLUNK_FIREWALL_RULES[dropped]
+    rules = SPLUNK_FIREWALL_RULES[:dropped] + SPLUNK_FIREWALL_RULES[dropped + 1 :]
+    assert firewall_messages(firewall_runbook(rules)) == [
+        f"section 1 lacks the T13 rule {port}/tcp from {source}"
+    ]
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        "sudo ufw allow from 10.10.56.50 to any port 22 proto tcp",
+        "sudo ufw allow from 10.10.56.10 to any port 8000 proto tcp",
+        "sudo ufw allow from 10.10.56.0/24 to any port 8089 proto tcp",
+        "sudo ufw allow 8000/tcp",
+        "sudo ufw allow ssh",
+    ],
+)
+def test_a_wider_allow_rule_is_refused(extra: str) -> None:
+    assert firewall_messages(firewall_runbook(extra=extra + "\n")) == [
+        "section 1 has a `ufw allow` rule that is not one of the five T13 rules"
+    ]
+
+
+def test_default_deny_is_required() -> None:
+    assert firewall_messages(firewall_runbook(deny="sudo ufw default allow incoming")) == [
+        "section 1 lacks `sudo ufw default deny incoming`"
+    ]
+
+
+def test_rules_outside_section_1_do_not_count() -> None:
+    first = firewall_runbook(rules=(), title="## 1. Other").split("## Sources", 1)[0]
+    later = firewall_runbook(title="## 2. Later").split("# Title\n", 1)[1]
+    assert len(firewall_messages(first + later)) == len(SPLUNK_FIREWALL_RULES)
+
+
+def test_a_splunk_runbook_without_section_1_is_refused() -> None:
+    assert firewall_messages(runbook("Text.")) == ["section 1 (the firewall) is missing"]
+
+
+def test_the_set_check_applies_the_firewall_lint_to_the_splunk_runbook() -> None:
+    texts, files = good_set()
+    texts[SPLUNK_RUNBOOK] = runbook("Text.")
+    files.add(SPLUNK_RUNBOOK)
+    assert (SPLUNK_RUNBOOK, "section 1 (the firewall) is missing") in set_messages(texts, files)
+
+
+@pytest.mark.reads_repository
+def test_runbook_07_section_1_has_exactly_the_five_t13_rules() -> None:
+    text = (PROJECT_ROOT / SPLUNK_RUNBOOK).read_text(encoding="utf-8")
+    assert firewall_messages(text) == []
+    section = text.split("\n## 1. ", 1)[1].split("\n## ", 1)[0]
+    allows = [line for line in section.split("\n") if line.startswith("sudo ufw allow")]
+    assert allows == [
+        f"sudo ufw allow from {source} to any port {port} proto tcp"
+        for source, port in SPLUNK_FIREWALL_RULES
     ]

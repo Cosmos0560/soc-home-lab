@@ -5,8 +5,8 @@ detections need, one inbound firewall rule for the brute-force run, and an expli
 lockout setting. Part A ends with snapshot `S00-clean-os`; part B continues towards
 `S10-telemetry`, which is taken at the end of runbook 06.
 
-Before you start: runbook 01 is done for the victim (NIC 1 on VMnet10 with 10.10.56.10, NIC 2 on
-NAT, disconnected).
+Before you start: runbook 01 is done for the victim (`Ethernet1` on VMnet10 with 10.10.56.10,
+`Ethernet0` on NAT, disconnected).
 
 ## Part A: before `S00-clean-os`
 
@@ -75,9 +75,10 @@ only for `labadmin` (and `labuser` once it has logged on).
 
 ### A5. Updates (NAT window, before the RAM is set)
 
-Connect Network Adapter 2 (NAT), run Windows Update until nothing is left, reboot, then
-disconnect Network Adapter 2 again and check that there is no default route. The VM still has its
-original RAM here, because updating is the slow, memory-hungry part (amendment A24).
+Connect the NAT adapter (VM -> Removable Devices -> Network Adapter -> Connect), run Windows
+Update until nothing is left, reboot, then disconnect the NAT adapter again and check that there
+is no default route. The VM still has its original RAM here, because updating is the slow,
+memory-hungry part (amendment A24).
 
 Runs on: victim (PowerShell)
 ```powershell

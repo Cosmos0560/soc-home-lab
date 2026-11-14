@@ -14,7 +14,7 @@ In the host browser, open https://github.com/olafhartong/sysmon-modular, and not
 
 ## 2. Download Sysmon and the configuration (victim, NAT window)
 
-Connect Network Adapter 2 (NAT). In an elevated PowerShell on the victim, with `<commit>` replaced
+Connect the NAT adapter (Network Adapter, the first one). In an elevated PowerShell on the victim, with `<commit>` replaced
 by the hash from step 1:
 
 Runs on: victim (elevated PowerShell)
@@ -32,7 +32,7 @@ VERIFY: the Sysmon download link is the one on the Sysinternals Sysmon page.
 
 Expected: signature `Valid`, signed by Microsoft. Write down the sha256 of `sysmonconfig.xml`.
 
-Disconnect Network Adapter 2 afterwards.
+Disconnect the NAT adapter afterwards.
 
 ## 3. Check that the configuration logs what the detections need
 

@@ -1,33 +1,43 @@
 # 01 Network: VMnet10 and two NICs per VM
 
 Goal (PLAN.md D10): a host-only network `VMnet10`, 10.10.56.0/24, no VMware DHCP, with the host
-adapter on 10.10.56.1. NIC rules for every lab VM (amendment A21): NIC 1 on VMnet10 with a static
-address and no gateway, always connected; NIC 2 on VMware NAT with DHCP (192.168.35.0/24),
+adapter on 10.10.56.1. Every lab VM has two NICs (amendment A21): one on VMnet10 with a static
+address and no gateway, always connected; one on VMware NAT with DHCP (192.168.35.0/24),
 connected only in update windows. Attack runs then never have a route to the internet or the home
 LAN. 192.168.35.0/24 is VMware's NAT network, not the home LAN; NAT addresses change and are not
 recorded anywhere.
 
-| VM | Hostname | VMnet10 address |
-|---|---|---|
-| host adapter | - | 10.10.56.1 |
-| victim | `win10-victim` (set in runbook 03) | 10.10.56.10 |
-| Wazuh | as found; reported in section 0 | 10.10.56.20 |
-| Splunk | `splunk-server` (kept, amendment A18) | 10.10.56.30 |
-| Elastic | `elastic-siem` (kept, amendment A18) | 10.10.56.40 |
-| Kali | as found; reported in section 0 | 10.10.56.50 |
+Status: the owner ran this runbook in sitting 1 on 2026-11-14 for the victim, Wazuh, Splunk and
+Kali. The commands below are the ones that worked there; where a step is still open, it says so.
 
-No VMnet10 address has a gateway or a DNS server. Only the victim is renamed (runbook 03); the
-other host names stay as they are.
+| VM | Hostname | VMnet10 address | NAT interface | VMnet10 interface |
+|---|---|---|---|---|
+| host adapter | - | 10.10.56.1 | - | `VMware Network Adapter VMnet10` |
+| victim | `win10-victim` (set in runbook 03) | 10.10.56.10 | `Ethernet0` | `Ethernet1` |
+| Wazuh | `wazuh-server` | 10.10.56.20 | `eth0` | `eth1` |
+| Splunk | `splunk-server` (kept, amendment A18) | 10.10.56.30 | `ens33` | `ens37` |
+| Elastic | `elastic-siem` (kept, amendment A18) | 10.10.56.40 | read in runbook 05 | read in runbook 05 |
+| Kali | `kali` | 10.10.56.50 | `eth0` | `eth1` |
+
+No VMnet10 address has a gateway or a DNS server. As built, the first adapter of each VM (the one
+it already had) stays on NAT and the added second adapter is the VMnet10 one. In VMware's menus
+the NAT adapter is therefore "Network Adapter" and the VMnet10 adapter is "Network Adapter 2".
 
 This runbook covers the four VMs other than Elastic: the victim, Wazuh, Splunk and Kali
 (amendment A24). The Elastic VM's VMnet10 NIC and static address 10.10.56.40 are configured in
 runbook [05](05-elastic-vm.md), step 1b, which also runs the ping-matrix rows for 10.10.56.40.
 Until then the matrix below shows no reply from .40.
 
-## 0. As found, and what to bring back (amendments A18, A19, A21)
+Rule for every small configuration file in these runbooks (owner decision S1-6): write it with
+`printf '%s\n' 'line' 'line' ...` (one argument per line, no escapes inside the lines) or as
+one-line flow-style YAML. Typed heredocs, `\n` escapes inside a string and multi-line indented
+YAML all produced broken files in sitting 1 (a missing line, a mistyped escape, lost
+indentation).
 
-As the owner found the lab: all VMs are on VMware NAT only (192.168.35.0/24, DHCP) and VMnet10
-does not exist yet. Before changing anything, read these values on the Wazuh VM and on Kali:
+## 0. As found (amendments A18, A19, A21)
+
+As the owner found the lab: all VMs on VMware NAT only (192.168.35.0/24, DHCP), no VMnet10. These
+commands read the values that decided the recipes below:
 
 Runs on: Wazuh VM, Kali
 ```bash
@@ -37,11 +47,10 @@ cat /etc/os-release
 systemctl is-active NetworkManager systemd-networkd
 ```
 
-Paste in chat, for each of the two VMs: the host name, the login user name, the `/etc/os-release`
-lines `NAME` and `VERSION`, and the two `is-active` answers. Claude adds the host names and login
-users to the sanitizer allowlist in Phase 2b, and chooses the Wazuh OVA's static-address method
-from its `/etc/os-release` (section 4). If a host name or login user is a private word (a real
-name, an earlier course name), do not paste it: say so, and the VM is renamed instead.
+Reported in sitting 1: the Wazuh VM is Amazon Linux 2023, host name `wazuh-server`, login user
+`wazuh-user`, with systemd-networkd active and NetworkManager inactive; Kali uses NetworkManager.
+Both host names and the lab users are on the sanitizer allowlist (owner decision S1-3). A host
+name or user that is a private word is never pasted in chat or written here.
 
 ## 1. Create VMnet10 (host)
 
@@ -61,28 +70,40 @@ Get-NetIPAddress -AddressFamily IPv4 | Where-Object IPAddress -like "10.10.56.*"
 ```
 
 Expected: one line, `VMware Network Adapter VMnet10`, `10.10.56.1`, prefix 24.
-VERIFY: the adapter name is the one VMware Workstation shows in the Virtual Network Editor for
-VMnet10.
 
-## 2. Host firewall profile for VMnet10 (host)
+## 2. The host is not reachable from the lab (owner decision S1-1)
 
-The host treats VMnet10 as a Public network, which blocks unsolicited inbound connections. The
-browser and `scp` from the host are outbound and keep working.
+VMware host-only adapters get no Windows network profile:
 
 Runs on: host (PowerShell)
 ```powershell
-Get-NetConnectionProfile -InterfaceAlias "VMware Network Adapter VMnet10" | Format-Table InterfaceAlias, NetworkCategory
+Get-NetConnectionProfile
 ```
 
-Expected: `Public`. If it shows `Private`, change it in an elevated PowerShell:
+In sitting 1 this listed only the Wi-Fi adapter, so the VMnet10 adapter cannot be set to the
+Public profile. The control is instead that lab VMs cannot open connections to the host, and it
+is checked directly, from the victim, once the victim has its address (section 4):
 
-Runs on: host (elevated PowerShell)
+Runs on: victim (PowerShell)
 ```powershell
-Set-NetConnectionProfile -InterfaceAlias "VMware Network Adapter VMnet10" -NetworkCategory Public
+Test-NetConnection 10.10.56.1 -Port 445
+Test-NetConnection 10.10.56.1 -Port 135
+ping 10.10.56.1
 ```
 
-If Windows lists no connection profile for the adapter, report it (an adapter without a profile
-is not classified at all).
+Expected, and seen in sitting 1: `TcpTestSucceeded : False` twice, and the ping times out. The
+browser and `scp` from the host are outbound and keep working. No host rule was needed.
+
+Only if one of the two port checks returns `True`: add this rule on the host, then repeat the
+checks.
+
+Runs on: host (Administrator PowerShell)
+```powershell
+New-NetFirewallRule -DisplayName "soc-home-lab: block VMnet10 inbound" -Direction Inbound -RemoteAddress 10.10.56.0/24 -Action Block
+```
+
+Repeat the three checks after a Windows feature update or a VMware Workstation upgrade on the
+host.
 
 ## 3. VMware display names, then two NICs on each of the four VMs (host, VM powered off)
 
@@ -90,97 +111,84 @@ Look at the VMware display name of all five VMs (the library list and each VM's 
 contain an earlier course name (amendment A18). If one does, change it: right-click the VM in the
 library -> Settings -> Options -> General -> Virtual machine name; write the old display name
 into `.local/denylist.txt` on the host (never in the repository or in chat). Then say in chat
-"display names confirmed". The host names inside the VMs are not changed here: `splunk-server`
-and `elastic-siem` are kept, the victim is renamed in runbook 03, and the Wazuh VM's and Kali's
-are reported in section 0.
+"display names confirmed" (still open after sitting 1). The host names inside the VMs:
+`splunk-server` and `elastic-siem` are kept, the Wazuh VM is `wazuh-server` as shipped, Kali was
+renamed to `kali` in sitting 1 (runbook 10), and the victim is renamed in runbook 03.
 
 VERIFY: the place of "Virtual machine name" against the VMware Workstation Pro documentation for
 your Workstation version.
 
-For each of the four VMs (victim, Wazuh, Splunk, Kali), in VM -> Settings (amendment A21):
+For each of the four VMs (victim, Wazuh, Splunk, Kali), in VM -> Settings:
 
-- Network Adapter (the first one): Custom: `VMnet10`; "Connect at power on" on.
-- Network Adapter 2 (Add -> Network Adapter if it does not exist): NAT; "Connected" off and
-  "Connect at power on" off.
+- Network Adapter (the existing one): stays on NAT.
+- Network Adapter 2 (Add -> Network Adapter): Custom: `VMnet10`; "Connect at power on" on.
 
-Today every VM has one adapter, on NAT: switch it to VMnet10 and add a new second adapter for NAT.
 The Wazuh OVA keeps its hardware compatibility (6.5-7.x, amendment A20): do not accept an offer
-to upgrade the virtual hardware when you add the adapter.
-Note each adapter's MAC address (Network Adapter -> Advanced) to tell the interfaces apart inside
-the guest. Never write a MAC address into the repository.
+to upgrade the virtual hardware when you add the adapter. Note each adapter's MAC address
+(Network Adapter -> Advanced) to tell the interfaces apart inside the guest. Never write a MAC
+address into the repository.
 
-To open an update window later: tick "Connected" on Network Adapter 2 while the VM runs; untick it
-when the update is done.
+NAT is connected only in an update window. To close the window while the VM runs: VM -> Removable
+Devices -> Network Adapter -> Disconnect; to open it: the same menu -> Connect. For the powered-off
+state, untick "Connect at power on" on Network Adapter (the NAT one) in VM -> Settings, so the VM
+boots without NAT.
 
 ## 4. Static addresses
 
 ### Victim (Windows 10)
 
-Find the interface whose MAC matches the VMnet10 adapter:
+Find the interface whose MAC matches the VMnet10 adapter (in sitting 1: `Ethernet0` is NAT with
+DHCP, `Ethernet1` is VMnet10):
 
 Runs on: victim (PowerShell)
 ```powershell
 Get-NetAdapter | Format-Table Name, InterfaceDescription, MacAddress, Status
 ```
 
-Then set the address on that interface (the example assumes it is called `Ethernet0`):
+Then set the address on the VMnet10 interface:
 
-Runs on: victim (elevated PowerShell)
+Runs on: victim (Administrator PowerShell)
 ```powershell
-New-NetIPAddress -InterfaceAlias "Ethernet0" -IPAddress 10.10.56.10 -PrefixLength 24
-Set-NetIPInterface -InterfaceAlias "Ethernet0" -Dhcp Disabled
+New-NetIPAddress -InterfaceAlias "Ethernet1" -IPAddress 10.10.56.10 -PrefixLength 24
+Get-NetIPAddress -InterfaceAlias "Ethernet1" -AddressFamily IPv4
 ```
 
-No `-DefaultGateway`: VMnet10 has none.
+No `-DefaultGateway`: VMnet10 has none. `Get-NetIPAddress` shows the address twice, once from the
+ActiveStore and once as a PersistentStore copy with `AddressState : Invalid`; that is normal.
 
-### Splunk VM (Ubuntu), and the same recipe for the Elastic VM
+### Splunk VM (Ubuntu), and the same pattern for the Elastic VM
 
-The Splunk VM runs Ubuntu Server 24.04.5. The Elastic VM follows this recipe too, but in runbook
-05, step 1b, after its clone has been verified.
+The Splunk VM runs Ubuntu Server 24.04.5. Its NAT interface `ens33` is configured by cloud-init's
+`/etc/netplan/50-cloud-init.yaml` (`dhcp4`), which is left untouched; `ens37` is VMnet10. Read
+the names first:
 
-Find the interface names and MACs:
-
-Runs on: Splunk VM, Elastic VM
+Runs on: Splunk VM
 ```bash
 ip -br link
 ```
 
-Create `/etc/netplan/60-vmnet10.yaml` with the VMnet10 interface static and the NAT interface on
-DHCP but optional (the example assumes `ens33` is VMnet10 and `ens34` is NAT; use the names from
-`ip -br link`). Use `10.10.56.30/24` on the Splunk VM and `10.10.56.40/24` on the Elastic VM
-(the example shows the Elastic VM):
+Write a separate netplan file, as one line of flow-style YAML (an indented multi-line version
+lost its indentation when typed and failed `netplan generate`). It gives `ens37` its static
+address and marks the NAT interface `optional`:
 
-Runs on: Splunk VM, Elastic VM (file /etc/netplan/60-vmnet10.yaml)
-```yaml
-network:
-  version: 2
-  ethernets:
-    ens33:
-      dhcp4: false
-      dhcp6: false
-      addresses: [10.10.56.40/24]
-    ens34:
-      dhcp4: true
-      optional: true
-```
-
-If another file in `/etc/netplan/` (for example one written by the installer) also configures
-`ens33`, remove `ens33` from that file so only one file defines it. Then:
-
-Runs on: Elastic VM, Splunk VM
+Runs on: Splunk VM
 ```bash
+echo 'network: {version: 2, ethernets: {ens33: {optional: true}, ens37: {dhcp4: false, addresses: [10.10.56.30/24]}}}' | sudo tee /etc/netplan/60-vmnet10.yaml
 sudo chmod 600 /etc/netplan/60-vmnet10.yaml
-sudo netplan try
+sudo netplan generate
 sudo netplan apply
 ip -br addr
 ```
 
-VERIFY: compare with the netplan documentation for your Ubuntu release (24.04 for both VMs).
+Expected: `ens37` has `10.10.56.30/24`. The VMnet10 interface has no `routes` and no
+`nameservers` entry: no gateway, no DNS.
+
+The Elastic VM uses the same pattern in runbook 05, step 1b, with `10.10.56.40/24` and its own
+interface names read with `ip -br link`.
 
 The NAT interface is `optional: true` (amendment A21) so that a disconnected NAT NIC does not
 delay the boot: without it, `systemd-networkd-wait-online` waits for an address that never comes.
-The VMnet10 interface has no `routes` and no `nameservers` entry: no gateway, no DNS. Check after
-the next reboot with NAT disconnected:
+This boot check was not reported from sitting 1; do it at the next reboot with NAT disconnected:
 
 Runs on: Splunk VM, Elastic VM
 ```bash
@@ -193,56 +201,79 @@ interface is listed without an address. In an update window (NAT connected) it g
 address in 192.168.35.0/24 and `ip route` shows a default route through it.
 
 VERIFY: the `optional: true` key and its effect on `systemd-networkd-wait-online` against the
-netplan reference for the netplan version of Ubuntu 24.04.
+netplan reference for the netplan version of Ubuntu 24.04, until the boot check above is reported.
 
 ### Kali (NetworkManager)
 
-Check which network service is active first:
+Kali 2026.2 uses NetworkManager; `eth0` is NAT and `eth1` is VMnet10 (check with `ip -br link`).
+Add a static connection on the VMnet10 interface:
 
 Runs on: Kali
 ```bash
-systemctl is-active NetworkManager systemd-networkd
-ip -br link
-```
-
-If NetworkManager is active, add a static connection on the VMnet10 interface (the example
-assumes `eth0`; use the name from `ip -br link`):
-
-Runs on: Kali (with sudo)
-```bash
-sudo nmcli connection add type ethernet ifname eth0 con-name vmnet10 ipv4.method manual ipv4.addresses 10.10.56.50/24 ipv6.method disabled
-sudo nmcli connection up vmnet10
+sudo nmcli con add type ethernet ifname eth1 con-name vmnet10 ipv4.method manual ipv4.addresses 10.10.56.50/24 ipv6.method disabled
+sudo nmcli con up vmnet10
 ip -br addr
 ```
 
-No `ipv4.gateway`: VMnet10 has none. If NetworkManager is not active on Kali, stop and report
-what `systemctl is-active` printed.
+No `ipv4.gateway`: VMnet10 has none.
 
-### Wazuh VM (OVA): not yet (amendment A21)
+### Wazuh VM (OVA, Amazon Linux 2023, systemd-networkd; owner decision S1-2)
 
-The Wazuh OVA's static-address method is not chosen yet: it depends on the operating system
-inside the OVA. In sitting 1 only add the two adapters (section 3) and report the values of
-section 0. Claude writes the recipe for 10.10.56.20 here in Phase 2b, from the `/etc/os-release`
-you report; the address is then set at the start of the Wazuh sitting (runbook 08). Until then
-10.10.56.20 gives no reply in the ping matrix, and the Wazuh VM is not used.
+The Wazuh 4.14.7 OVA runs Amazon Linux 2023 with systemd-networkd (NetworkManager is inactive).
+`eth0` is NAT, configured by `/etc/systemd/network/20-eth0.network`, which has `[Match]
+Type=ether` and `DHCP=ipv4`, so it matches every ethernet link. `eth1` is VMnet10. A new file
+whose name sorts before `20-` matches `eth1` by name first:
 
-VERIFY: the Wazuh OVA's operating system and network service against the Wazuh virtual machine
-documentation for the OVA version in `versions.md` (4.14.7), once the recipe exists.
+Runs on: Wazuh VM
+```bash
+printf '%s\n' '[Match]' 'Name=eth1' '' '[Network]' 'Address=10.10.56.20/24' | sudo tee /etc/systemd/network/10-eth1.network
+```
+
+Then append two lines to `/etc/systemd/network/20-eth0.network`, so that a disconnected NAT
+interface does not hold up the boot: a `[Link]` section header and, under it,
+`RequiredForOnline=no`. The owner's report gives the resulting lines, not the command; in the
+form of rule S1-6 it is:
+
+Runs on: Wazuh VM
+```bash
+printf '%s\n' '' '[Link]' 'RequiredForOnline=no' | sudo tee -a /etc/systemd/network/20-eth0.network
+cat /etc/systemd/network/10-eth1.network /etc/systemd/network/20-eth0.network
+```
+
+Read the `cat` output line by line before going on: in sitting 1 two typed versions of these
+files were broken (a missing line, a mistyped escape). Then:
+
+Runs on: Wazuh VM
+```bash
+sudo systemctl restart systemd-networkd
+ip -br addr
+```
+
+Expected: `eth1` has `10.10.56.20/24`; `eth0` has a 192.168.35.0/24 address only while NAT is
+connected.
+
+TTL note: the OVA sets `net.ipv4.ip_default_ttl = 127`, so replies from 10.10.56.20 show
+`TTL=127`, where a Linux host normally shows 64. That is this VM, not another host answering; the
+owner confirmed it by comparing the MAC address in `arp -a` with the VM's VMnet10 adapter.
 
 ## 5. Verification
 
-Do these checks with the VMs that are powered on, NAT disconnected everywhere.
+### Nothing reaches the internet with NAT disconnected
 
-### No route out
+Disconnect the victim's NAT adapter (VM -> Removable Devices -> Network Adapter -> Disconnect),
+with the Splunk VM powered on:
 
 Runs on: victim (PowerShell)
 ```powershell
-Get-NetRoute -DestinationPrefix "0.0.0.0/0" -ErrorAction SilentlyContinue
-Find-NetRoute -RemoteIPAddress 1.1.1.1
+ping 1.1.1.1
+ping 10.10.56.30
 ```
 
-Expected: the first command prints nothing, the second fails with an error (no route). Neither
-sends a packet.
+Expected, and seen in sitting 1: the first ping fails with "General failure" (there is no route,
+so no packet leaves the VM); the second is answered.
+
+The same check on the Linux VMs, with their NAT adapter disconnected (not reported from sitting
+1; run it before the first attack run with that VM):
 
 Runs on: Wazuh VM, Splunk VM, Elastic VM, Kali
 ```bash
@@ -254,30 +285,38 @@ Expected: `ip route` shows only `10.10.56.0/24`; `ip route get` says `Network is
 
 ### Ping matrix inside the lab
 
+Runs on: host (PowerShell)
+```powershell
+ping 10.10.56.20
+ping 10.10.56.30
+```
+
 Runs on: victim (PowerShell)
 ```powershell
-foreach ($ip in "10.10.56.1", "10.10.56.20", "10.10.56.30", "10.10.56.40", "10.10.56.50") { "{0} {1}" -f $ip, (Test-Connection -ComputerName $ip -Count 1 -Quiet) }
+ping 10.10.56.1
+ping 10.10.56.30
 ```
 
-Runs on: Wazuh VM, Splunk VM, Elastic VM, Kali
+Runs on: Kali
 ```bash
-for ip in 10.10.56.1 10.10.56.10 10.10.56.20 10.10.56.30 10.10.56.40 10.10.56.50; do ping -c 1 -W 2 "$ip" > /dev/null && echo "$ip up" || echo "$ip no reply"; done
+ping -c 3 10.10.56.20
+ping -c 3 10.10.56.30
 ```
 
-Expected:
-
-| Target | Expected answer |
-|---|---|
-| 10.10.56.1 (host) | no reply: the Public profile blocks inbound ping |
-| 10.10.56.10 (victim) | no reply: the victim's Public profile blocks inbound ping (A1 opens only TCP 445 from Kali) |
-| Linux VMs that are powered on | reply |
-| VMs that are powered off | no reply |
-| 10.10.56.40 (Elastic) before runbook 05, step 1b | no reply: its VMnet10 NIC is not configured yet; the ping rows for .40 are run there (amendment A24) |
-| 10.10.56.20 (Wazuh) before its static address is set | no reply: the method is chosen in Phase 2b (amendment A21) |
-| 10.10.56.30 (Splunk) after runbook 07, section 1 | reply to ping only if `ufw` allows it; the port checks of runbook 07, section 7, are what counts |
+| From | To | Expected | Sitting 1 (2026-11-14) |
+|---|---|---|---|
+| host | 10.10.56.20 (Wazuh) | reply, TTL 127 (see the TTL note) | reply |
+| host | 10.10.56.30 (Splunk) | reply | reply |
+| Kali | 10.10.56.20, 10.10.56.30 | reply | reply |
+| victim | 10.10.56.30 (Splunk) | reply | reply |
+| victim | 10.10.56.1 (host) | no reply (section 2) | timed out |
+| any | 10.10.56.10 (victim) | no reply: the victim's firewall blocks inbound ping (A1 opens only TCP 445 from Kali) | not tested yet |
+| any | 10.10.56.40 (Elastic) | no reply before runbook 05, step 1b; the rows for .40 are run there (amendment A24) | not tested (sitting 4) |
+| any | a VM that is powered off | no reply | - |
 
 Report any other result. "No reply" from the victim is expected and is not fixed with another
-firewall rule: the victim baseline adds exactly one inbound rule (A1).
+firewall rule: the victim baseline adds exactly one inbound rule (A1). For the Splunk VM the port
+checks of runbook 07 are what counts, not ping.
 
 ### SMB from Kali to the victim (after runbook 03)
 
@@ -289,8 +328,8 @@ Runs on: Kali
 timeout 3 bash -c '</dev/tcp/10.10.56.10/445' && echo "445 open" || echo "445 closed or filtered"
 ```
 
-Expected: `445 open`. Without this rule Windows treats VMnet10 as an unidentified Public network,
-blocks inbound SMB, and the brute-force run would produce no 4625 events at all.
+Expected: `445 open`. Without this rule the victim's firewall blocks inbound SMB on VMnet10, and
+the brute-force run would produce no 4625 events at all.
 
 ## Sources to check
 
@@ -299,6 +338,8 @@ blocks inbound SMB, and the brute-force run would produce no 4625 events at all.
 - Windows `NetTCPIP` and `NetConnection` PowerShell modules:
   https://learn.microsoft.com/powershell/module/nettcpip/
 - Netplan reference: https://netplan.readthedocs.io/
+- systemd-networkd `.network` files (`[Match]`, `[Link] RequiredForOnline`):
+  https://www.freedesktop.org/software/systemd/man/latest/systemd.network.html
 - NetworkManager `nmcli`: https://networkmanager.dev/docs/
 - Wazuh virtual machine (OVA): https://documentation.wazuh.com/current/deployment-options/virtual-machine/virtual-machine.html
 - Kali network configuration: https://www.kali.org/docs/

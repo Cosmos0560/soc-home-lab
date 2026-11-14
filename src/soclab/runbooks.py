@@ -32,6 +32,21 @@ VERIFY_MIN_TEXT = 10  # characters after the marker that say what to compare aga
 LINK = re.compile(r"\[[^\]]*\]\((?P<target>[^)\s]+)\)")
 EXTERNAL = ("https://", "http://", "mailto:", "#")
 
+# Threat T13 (amendment A15): Splunk Free has no login, so the `ufw` rules in section 1 of the
+# Splunk runbook are the access control. The lint pins them: exactly these (source, TCP port)
+# pairs, so an edit can neither drop one nor widen the set.
+SPLUNK_RUNBOOK = "docs/lab/07-splunk.md"
+SPLUNK_FIREWALL_RULES = (
+    ("10.10.56.10", "9997"),
+    ("10.10.56.1", "8000"),
+    ("10.10.56.1", "8089"),
+    ("10.10.56.1", "22"),
+    ("10.10.56.10", "22"),
+)
+UFW_ALLOW = "sudo ufw allow"
+UFW_DENY = "sudo ufw default deny incoming"
+UFW_RULE = re.compile(r"from (?P<source>\S+) to any port (?P<port>\d+) proto tcp")
+
 
 def _label_problem(line: str | None) -> str | None:
     if line is None:
@@ -97,6 +112,37 @@ def _sources_findings(
     return []
 
 
+def splunk_firewall_findings(path: str, text: str) -> list[Finding]:
+    """Section 1 of the Splunk runbook sets default deny and allows exactly the five T13 rules."""
+    lines = text.split("\n")
+    starts = [index for index, line in enumerate(lines) if line.startswith("## 1. ")]
+    if not starts:
+        return [Finding(path, 0, CHECK, "section 1 (the firewall) is missing")]
+    start = starts[0] + 1
+    length = next((n for n, line in enumerate(lines[start:]) if line.startswith("## ")), None)
+    section = lines[start:] if length is None else lines[start : start + length]
+    findings: list[Finding] = []
+    seen: set[tuple[str, str]] = set()
+    for number, line in enumerate(section, start=start + 1):
+        command = line.strip()
+        if not command.startswith(UFW_ALLOW):
+            continue
+        match = UFW_RULE.fullmatch(command.removeprefix(UFW_ALLOW).strip())
+        rule = (match.group("source"), match.group("port")) if match else None
+        if rule is None or rule not in SPLUNK_FIREWALL_RULES:
+            message = "section 1 has a `ufw allow` rule that is not one of the five T13 rules"
+            findings.append(Finding(path, number, CHECK, message))
+        else:
+            seen.add(rule)
+    if not any(line.strip() == UFW_DENY for line in section):
+        findings.append(Finding(path, start, CHECK, f"section 1 lacks `{UFW_DENY}`"))
+    for source, port in SPLUNK_FIREWALL_RULES:
+        if (source, port) not in seen:
+            message = f"section 1 lacks the T13 rule {port}/tcp from {source}"
+            findings.append(Finding(path, start, CHECK, message))
+    return findings
+
+
 def _verify_text(line: str) -> str | None:
     """The text after a `VERIFY:` marker, or None when the line is not one. A marker starts its
     line (optionally as a list item), so prose that mentions the convention is not counted."""
@@ -153,6 +199,8 @@ def check_runbook_set(texts: dict[str, str], files: set[str]) -> list[Finding]:
     linked_from_overview: set[str] = set()
     for path, text in sorted(texts.items()):
         findings.extend(lint_runbook(path, text))
+        if path == SPLUNK_RUNBOOK:
+            findings.extend(splunk_firewall_findings(path, text))
         for line, target in relative_links(text):
             resolved = _resolve(path, target)
             directory = resolved is not None and any(f.startswith(resolved + "/") for f in files)

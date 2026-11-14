@@ -16,7 +16,8 @@ either way.
 
 Template: [lab/splunk/indexes.conf](../../lab/splunk/indexes.conf).
 
-Before you start: runbook [01](01-network.md) is done for this VM (static 10.10.56.30). The
+Before you start: runbook [01](01-network.md) is done for this VM (static 10.10.56.30 on `ens37`;
+`ens33` is NAT). The
 commands below run Splunk as the dedicated user `splunk`: every `splunk` command is written
 `sudo -u splunk /opt/splunk/bin/splunk ...`, because a command run as root would leave root-owned
 files under `/opt/splunk` that the service user cannot write. Work at the VM console or over SSH
@@ -31,15 +32,16 @@ firewall is therefore set before Splunk is reinstalled, and never loosened. `ufw
 here because Splunk does not run in Docker (Docker's published ports bypass `ufw`; that is the
 Elastic VM's case, not this one).
 
-Look at what the earlier course left, and start from an empty rule set:
+Done in sitting 1 (2026-11-14), while the VM still ran Splunk 9.3.0; these are the steps as
+run. Look at what the earlier course left:
 
 Runs on: Splunk VM
 ```bash
 sudo ufw status numbered
-sudo ufw reset
 ```
 
-`ufw reset` asks for confirmation and disables the firewall; the next block enables it again.
+In sitting 1 `ufw` was inactive with no rules, so nothing had to be reset. (If rules from
+somewhere else are listed, stop and report them instead of building on top of them.) Then:
 
 Runs on: Splunk VM
 ```bash
@@ -51,18 +53,32 @@ sudo ufw allow from 10.10.56.1 to any port 8089 proto tcp
 sudo ufw allow from 10.10.56.1 to any port 22 proto tcp
 sudo ufw allow from 10.10.56.10 to any port 22 proto tcp
 sudo ufw enable
-sudo ufw status verbose
+sudo ufw status numbered
 ```
 
-Expected: `Status: active`, `Default: deny (incoming), allow (outgoing)`, and exactly five rules:
-9997/tcp from 10.10.56.10 (the forwarder); 8000/tcp and 8089/tcp from 10.10.56.1 (the host); 22/tcp
-from 10.10.56.1 and from 10.10.56.10 (the file transfers of runbook 03, section B2, amendment
-A23). Nothing is allowed from Kali (10.10.56.50), from the NAT network or from "Anywhere".
+`sudo ufw enable` asks "Command may disrupt existing ssh connections. Proceed with operation
+(y|n)?": answer `y`. The interactive form is the runbook form (a mistyped `--force` cost two
+attempts in sitting 1).
 
-VERIFY: the `ufw default`, `ufw allow from ... to any port ... proto tcp` and `ufw reset` syntax
-against the Ubuntu Server firewall documentation for 24.04.
+Expected, and seen in sitting 1: `Status: active` and exactly five rules: 9997/tcp from
+10.10.56.10 (the forwarder); 8000/tcp and 8089/tcp from 10.10.56.1 (the host); 22/tcp from
+10.10.56.1 and from 10.10.56.10 (the file transfers of runbook 03, section B2, amendment A23).
+Nothing is allowed from Kali (10.10.56.50), from the NAT network or from "Anywhere". The gate
+checks that this section lists exactly these five rules (`python -m soclab check`, runbooks).
 
-The connect checks come in section 7, once Splunk listens on the ports.
+Check from the host that Splunk Web answers on the lab address and not on the VM's NAT address
+(read the NAT address with `ip -br addr` on the VM while NAT is connected; it is never written
+down):
+
+Runs on: host (PowerShell)
+```powershell
+Test-NetConnection 10.10.56.30 -Port 8000
+Test-NetConnection <NAT address of the Splunk VM> -Port 8000
+```
+
+Expected, and seen in sitting 1: `TcpTestSucceeded : True` for 10.10.56.30 and `False` for the
+NAT address. The checks from the victim (8000 and 8089 must be `False`) are in section 7; they
+were not reported from sitting 1 and are still open.
 
 ## 2. Remove the old Splunk 9.3.0 install (amendment A14)
 
@@ -127,7 +143,7 @@ VERIFY: that the version offered is a supported release (not past its end-of-sup
 against the Splunk software support policy page, and that Ubuntu 24.04 on x86-64 is in its system
 requirements.
 
-2. Connect Network Adapter 2 (NAT) on the Splunk VM and check that a default route exists. Apply
+2. Connect the NAT adapter (Network Adapter, the first one) on the Splunk VM and check that a default route exists. Apply
    the pending 24.04 security updates while the window is open, then download and verify the
    file:
 
@@ -216,7 +232,7 @@ VERIFY: the `enable boot-start` flags and the systemd unit name (`Splunkd`) agai
 Enterprise as a systemd service" for your version. From here on, restart with `sudo systemctl
 restart Splunkd`.
 
-7. Disconnect Network Adapter 2 (NAT) and check that no default route is left:
+7. Disconnect the NAT adapter and check that no default route is left:
 
 Runs on: Splunk VM
 ```bash

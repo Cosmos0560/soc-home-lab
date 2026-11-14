@@ -11,7 +11,7 @@ the Splunk VM (runbook [07](07-splunk.md)) and the Elastic VM (runbook
 [05](05-elastic-vm.md)) are ready to receive. Power on one SIEM VM at a time while you install
 and test its agent.
 
-Downloads happen inside the victim during a NAT window (connect Network Adapter 2, download,
+Downloads happen inside the victim during a NAT window (connect the NAT adapter, download,
 disconnect). Configuration files and the lab CA reach the victim through the SIEM-VM route of
 runbook [03](03-victim-baseline.md), section B2 (amendment A23): host `scp` to the `~/xfer/`
 folder of the SIEM VM that is powered on, victim `scp` from it into `C:\soclab\`, SHA-256 hashes
