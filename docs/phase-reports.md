@@ -30,7 +30,9 @@ Phase 2 is **not done**. Resume in Phase 2b with the owner's reports from the si
 
 Revised on 2026-11-12 for the owner amendments A13-A25, which replace the A13-A19 of 2026-11-11
 (PLAN.md changelog). Every sitting except 5 changed. Lab facts the owner reported before sitting 1
-are in `docs/lab/versions.md`. Total: about 14-19 h over ten sittings.
+are in `docs/lab/versions.md`. Revised again on 2026-11-14 after the owner's report of sitting 1
+(owner decisions S1-1..S1-6, PLAN.md changelog): sitting 1 is done except for the items listed
+under it. Total: about 17-21 h over ten sittings (sitting 1 took about 4.5 h instead of 2-2.5 h).
 
 Rules for every sitting:
 
@@ -48,8 +50,13 @@ Rules for every sitting:
 - Files that must cross into or out of the victim go through the powered-on SIEM VM's `~/xfer/`
   folder (runbook 03, section B2; A23). The victim never runs a server; delete `~/xfer/` after
   every transfer.
-- NIC rules (A21): NIC 1 on VMnet10, static, no gateway; NIC 2 on NAT with DHCP, connected only
-  in an update window. The Ubuntu VMs stay on 24.04.x: never run `do-release-upgrade` (A22).
+- NIC rules (A21, as built in sitting 1): the first adapter ("Network Adapter") is NAT with DHCP,
+  connected only in an update window (VM -> Removable Devices -> Network Adapter -> Connect or
+  Disconnect); the second adapter is VMnet10, static, no gateway. The Ubuntu VMs stay on 24.04.x:
+  never run `do-release-upgrade` (A22).
+- Small configuration files are typed as `printf '%s\n' 'line' 'line' ...` or as one-line
+  flow-style YAML, never as heredocs or multi-line indented YAML (S1-6).
+- On Kali, all lab work is done as the account `kali` (S1-4).
 - The Splunk VM's `ufw` rules are never widened (A15): Splunk Free has no login.
 
 **Sitting 0 - host only, 15 minutes (Phase 1 task, still open).** Write `.local/denylist.txt` on
@@ -59,37 +66,41 @@ LAN prefix, public IP), and add any VMware display name that contains an earlier
 it is VMware's NAT network, not the home LAN (A21). Bring back: nothing (never share its
 content); say in chat that it exists. Run `python -m soclab check` once afterwards.
 
-**Sitting 1 - bring-back values, names, ISOs, network, Splunk firewall, Kali, 2-2.5 h (A15, A18,
-A19, A21, A24, A25).** In this order:
-1. Runbook 01, section 0, on the Wazuh VM and on Kali: host name, login user, `/etc/os-release`,
-   active network service.
-2. Runbook 01, section 3: check the VMware display names of all five VMs; none may contain an
-   earlier course name. The host names `splunk-server` and `elastic-siem` are kept.
-3. Disconnect the installer ISOs in all five VMs (runbook 10, section 4; A25).
-4. Runbook 01 on the four VMs other than Elastic: VMnet10, two NICs each, static addresses on
-   the victim, the Splunk VM and Kali, host firewall profile, the no-route and ping checks, the
-   boot check for `optional: true` on the Splunk VM. Wazuh VM: adapters only, no static address
-   yet (A21). Not the SMB check yet, and not the Elastic VM (runbook 05, step 1b, sitting 4).
-5. Runbook 07, section 1, on the Splunk VM: the `ufw` rules, now, because the VM still runs
-   Splunk 9.3.0 without a login and is the transfer host of sitting 3. Then the victim block of
-   runbook 07, section 7, for ports 8000 and 8089 only (both must be `False`).
-6. Runbook 10 on Kali: 3 GB RAM, UTC, netexec (NAT window), copy the word list.
-Ends with: Kali `K10-ready`; working snapshot of the victim, the Wazuh VM and the Splunk VM.
-Bring back: VMware Workstation version; the Wazuh VM's and Kali's host names and login users
-(Claude adds them to the sanitizer allowlist in Phase 2b; if one is a private word, say so
-instead of pasting it); the Wazuh VM's `/etc/os-release` `NAME` and `VERSION` lines and its
-active network service (Claude then writes the static-address recipe, which sitting 6 needs);
-"display names confirmed"; Kali release and netexec version; the dates of the
-`before-soc-home-lab`, `splunk-free-ready` and `base-os-installed` snapshots; the `ufw status
-verbose` rule list and the two port results; whether the Splunk VM booted without a long network
-wait; the ping-matrix result if anything differed from the table in runbook 01.
+**Sitting 1 - lab network, Splunk firewall, Kali: done on 2026-11-14, about 4.5 h including
+troubleshooting (A15, A18, A19, A21, A24, A25; S1-1..S1-6).** Done, as reported by the owner
+(details in `docs/lab/versions.md`, "Sitting 1"):
+- [x] Bring-back values of the Wazuh VM and Kali (runbook 01, section 0): `wazuh-server` /
+      `wazuh-user` on Amazon Linux 2023 with systemd-networkd; Kali 2026.2 with NetworkManager.
+- [x] VMnet10 created; second adapter added and static addresses set on the victim (.10), the
+      Wazuh VM (.20, S1-2), the Splunk VM (.30) and Kali (.50).
+- [x] The host is not reachable from the victim (S1-1); the isolation check on the victim; the
+      ping rows host to .20 and .30, Kali to .20 and .30, victim to .30.
+- [x] Runbook 07, section 1: the five `ufw` rules on the Splunk VM; Splunk Web answers from the
+      host on 10.10.56.30 and not on the NAT address.
+- [x] Kali: renamed to `kali`, lab account `kali` (S1-4), netexec 1.5.1, 6 GB kept (S1-5).
+- [x] Installer ISOs disconnected on the victim and on Kali.
+
+Still open from sitting 1, to confirm or do at the start of sitting 2:
+- [ ] Installer ISOs on the Splunk and Elastic VMs (runbook 10, section 4); say whether the
+      Wazuh VM had one.
+- [ ] Snapshots: Kali `K10-ready` (needs runbook 10 sections 1 and 3: UTC and the word list
+      copied as `kali`); working snapshots of the victim, the Wazuh VM and the Splunk VM.
+- [ ] "Display names confirmed" (runbook 01, section 3).
+- [ ] From the victim: `Test-NetConnection 10.10.56.30` on ports 8000 and 8089, both must be
+      `False` (runbook 07, section 7; the Splunk VM powered on).
+- [ ] The boot check for `optional: true` on the Splunk VM (runbook 01, section 4) and the
+      no-route check on the Linux VMs (runbook 01, section 5).
+- [ ] Bring back: the hardware compatibility of the victim, Splunk and Elastic VMs; the dates of
+      the `before-soc-home-lab`, `splunk-free-ready` and `base-os-installed` snapshots; Kali's
+      vCPU count.
 
 **Sitting 2 - victim part A, 2-2.5 h (Windows Update is the long part; A20, A24).** Runbook 03
 part A on the victim, in this order: time sync (host), rename to `win10-victim`, create
 `labadmin` and `labuser` and sign in as `labadmin` (check with `whoami`), only then remove the
 original account and profile, Windows Update in a NAT window while the VM still has its original
-RAM, then RAM to exactly 6 GB (6144 MB) and 2-4 vCPU, the UTC time zone (required), check that
-the installer ISO is disconnected. Ends with: victim `S00-clean-os`. Bring back: the Windows
+RAM, then RAM to exactly 6 GB (6144 MB) and 2-4 vCPU (sitting 1 already reported 6144 MB and
+4 vCPU: check only), the UTC time zone (required), check that the installer ISO is disconnected.
+Start with the open items of sitting 1 above. Ends with: victim `S00-clean-os`. Bring back: the Windows
 build (runbook 03, step A8) and the `Get-TimeZone` line showing `UTC`.
 
 **Sitting 3 - victim part B and Sysmon, 1.5-2 h (A23).** Power on the Splunk VM for the file
@@ -122,7 +133,7 @@ browser, Kibana in UTC, Windows and System integration assets and prebuilt rules
 the Agent API key into your password manager. Ends with: Elastic working snapshot. Bring back:
 `STACK_VERSION`, both image digests, the `mlockall` result, the `ss` binding lines.
 
-**Sitting 6 - Splunk reinstall, then Wazuh, 2.5-3 h (A14, A15, A21, A22).** Starts with the
+**Sitting 6 - Splunk reinstall, then Wazuh, 2.5-3 h (A14, A15, A22).** Starts with the
 Splunk reinstall, runbook 07 sections 2-11 on the Splunk VM (section 1 was done in sitting 1;
 check `sudo ufw status verbose` first): remove Splunk 9.3.0 and check that nothing is left;
 in a NAT window apply the 24.04 security updates, download the current Splunk Enterprise for
@@ -133,9 +144,9 @@ once and instrumentation off; host name check (`splunk-server`), UTC, `Prompt=ne
 `soclab` index; receiving port 9997 and the port checks from the host and from the victim (the
 victim powered on); the two add-ons (Splunkbase); Splunk Web in UTC; the check that nothing
 besides this project's apps and the `soclab` index exists. If you decide to stay on 9.3.0
-instead, say so in chat before this sitting. Then the Wazuh VM: the static address 10.10.56.20
-with the recipe Claude writes into runbook 01, section 4, from your sitting 1 report (if that
-recipe is not there yet, stop and ask), then runbook 08 (new passwords first, UTC, dashboard UTC,
+instead, say so in chat before this sitting. Then the Wazuh VM (its static address 10.10.56.20
+exists since sitting 1, S1-2): runbook 08 (the Wazuh indexer, dashboard and API passwords first;
+the operating system password was already replaced in sitting 1; UTC, dashboard UTC,
 `logall_json`, `jq`). Ends with: working snapshots of both. Bring back: the Splunk version;
 whether the checksum matched; "licence group: Free"; whether the seed file was gone; that
 `splunkd` runs as `splunk`, not root; the six port results (True or False); both add-on versions;
@@ -181,16 +192,19 @@ VMs not reverted until the export is on the host. Bring back: `inbox/_fieldcheck
 - Closed by A14: Splunk runs with the Free licence for the whole project (risk R3), so no Splunk
   run has to be scheduled inside a trial window. Consequence for Phase 6: the README Limitations
   state that Splunk Free has no alerts and no authentication (T13).
-- Phase 2b, before sitting 6: write the Wazuh OVA's static-address recipe into runbook 01,
-  section 4, from the `/etc/os-release` reported in sitting 1 (A21).
-- Phase 2b: add the Wazuh VM's and Kali's host names and login users (reported in sitting 1) to
-  the sanitizer allowlist with tests, replacing the placeholder host names `wazuh` and `kali`
-  (A18, A19).
+- Closed in Phase 2b-1 (2026-11-14, S1-2): the Wazuh OVA's static-address recipe is in runbook
+  01, section 4 (systemd-networkd), and was run in sitting 1.
+- Closed in Phase 2b-1 (S1-3): `wazuh-server`, `kali` (hosts) and `wazuh-user`, `kali` (users)
+  are on the sanitizer allowlist with tests; the placeholder `wazuh` is gone.
+- Awaiting the owner's acceptance (PLAN.md changelog, 2026-11-14): the adapter order as built
+  (first adapter NAT, second VMnet10) against A21's numbering; the placeholder for the Splunk
+  VM's NAT address in runbook 07, section 1.
 - Open until the owner says otherwise: if Splunk stays on 9.3.0, runbook 07 is rewritten to
   document the existing install and the README Limitations state that the version is past end of
   support (A14).
-- For the owner to note: with A20 the T1110.001 scenario is 17 GB (victim 6, SIEM 8, Kali 3),
-  1 GB over the 16 GB budget of the first draft; the other scenarios are 14 GB (PLAN.md D11).
+- For the owner to note: with S1-5 the T1110.001 scenario is 20 GB of 32 GB (victim 6, SIEM 8,
+  Kali 6); lower Kali to 4 GB if the host becomes slow. The other scenarios are 14 GB (PLAN.md
+  D11).
 
 ### Phase 2a report (2026-11-11)
 

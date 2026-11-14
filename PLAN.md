@@ -966,9 +966,13 @@ Owner lab tasks (checklist):
 - [ ] Sitting 1 housekeeping (A18, A21, A25): confirm that no VMware display name contains an
       earlier course name; report the Wazuh VM's and Kali's host names and login users and the
       Wazuh VM's `/etc/os-release`; disconnect the installer ISOs from every VM's CD/DVD drive.
-- [ ] Create VMnet10; add the VMnet10 NIC to the four VMs other than Elastic; set static
+      (Sitting 1, 2026-11-14: names, users and `/etc/os-release` reported; ISOs done on the
+      victim and Kali; open: the display-name confirmation and the ISOs of the Splunk and
+      Elastic VMs.)
+- [x] Create VMnet10; add the VMnet10 NIC to the four VMs other than Elastic; set static
       addresses (the Elastic VM's in runbook 05); verify the ping matrix and that nothing reaches
-      the internet with NAT disconnected.
+      the internet with NAT disconnected. (Sitting 1, 2026-11-14; not tested yet: inbound to the
+      victim, the rows for .40, and the no-route check on the Linux VMs.)
 - [ ] Victim baseline (rename, accounts, updates, RAM exactly 6 GB, time sync, UTC, audit policy,
       PowerShell logging, OpenSSH client check); take `S00-clean-os` after updates.
 - [ ] Install Sysmon with the pinned sysmon-modular config; record commit, sha256, licence.
