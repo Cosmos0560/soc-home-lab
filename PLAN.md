@@ -279,7 +279,7 @@ Decision: a custom VMware network `VMnet10`, host-only, VMware DHCP off, subnet
 `10.10.56.0/24`, host virtual adapter on at `10.10.56.1`. Every lab VM gets two NICs (A21): one
 on VMnet10 with a static address and no gateway (always connected); one on VMware NAT with DHCP
 (192.168.35.0/24), **disconnected** except during an update window. As built in sitting 1
-(2026-11-14; awaiting acceptance, see the changelog): the existing first adapter of each VM stays
+(2026-11-14; accepted by the owner, see the changelog): the existing first adapter of each VM stays
 on NAT and the added second adapter is the VMnet10 one, the reverse of A21's numbering. On the
 Ubuntu VMs the NAT interface is `optional: true` in netplan, so a disconnected NAT NIC does not
 delay boot (VERIFY in runbook 01). (S1-2) The Wazuh OVA is Amazon Linux 2023 with
@@ -1299,7 +1299,8 @@ Deviations from PLAN.md: <list or "none">
   4 GB if the host becomes slow" (D11, Section 3); S1-6 small configuration files are written
   with `printf '%s\n'` lines or one-line flow-style YAML (D10, all runbooks). Phase 2 owner time
   replaced by the checklist's sum, about 17-21 h (Phase 2, Section 5). Phase 2 stays in progress.
-  Awaiting acceptance (reality differs from the plan, not covered by S1-1..S1-6): (1) adapter
+  Deviations, accepted by the owner on 2026-11-14 (reality differs from the plan, not covered by
+  S1-1..S1-6): (1) adapter
   order: on every VM configured in sitting 1 the first adapter is NAT and the second is VMnet10,
   the reverse of A21's "NIC 1 on VMnet10, NIC 2 on NAT"; D10, the runbooks and
   `lab/victim/defender-lab-mode.ps1` now say "the NAT adapter" instead of "Network Adapter 2";
