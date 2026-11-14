@@ -276,17 +276,23 @@ Rejected: a free-text "result" (not checkable); counting vendor built-in alerts 
 ### D10. Lab network: custom host-only VMnet, static addresses, NAT only for updates
 
 Decision: a custom VMware network `VMnet10`, host-only, VMware DHCP off, subnet
-`10.10.56.0/24`, host virtual adapter on at `10.10.56.1`. Every lab VM gets two NICs (A21): NIC 1
-on VMnet10 with a static address and no gateway (always connected); NIC 2 on VMware NAT with DHCP
-(192.168.35.0/24), **disconnected** except during an update window. On the Ubuntu VMs the NAT
-interface is `optional: true` in netplan, so a disconnected NAT NIC does not delay boot (VERIFY in
-runbook 01). The Wazuh OVA's static-address method is chosen in Phase 2b, after the owner reports
-its `/etc/os-release`. Addresses: victim `10.10.56.10`, Wazuh `10.10.56.20`, Splunk `10.10.56.30`,
-Elastic `10.10.56.40`, Kali `10.10.56.50`. Host names (A18): `win10-victim`, `splunk-server` and
-`elastic-siem`; the Wazuh VM's and Kali's host names are reported by the owner in sitting 1 and
-recorded in Phase 2b (until then the allowlist carries the placeholders `wazuh` and `kali`).
+`10.10.56.0/24`, host virtual adapter on at `10.10.56.1`. Every lab VM gets two NICs (A21): one
+on VMnet10 with a static address and no gateway (always connected); one on VMware NAT with DHCP
+(192.168.35.0/24), **disconnected** except during an update window. As built in sitting 1
+(2026-11-14; awaiting acceptance, see the changelog): the existing first adapter of each VM stays
+on NAT and the added second adapter is the VMnet10 one, the reverse of A21's numbering. On the
+Ubuntu VMs the NAT interface is `optional: true` in netplan, so a disconnected NAT NIC does not
+delay boot (VERIFY in runbook 01). (S1-2) The Wazuh OVA is Amazon Linux 2023 with
+systemd-networkd; its static address is set in sitting 1 with the recipe in runbook 01.
+Addresses: victim `10.10.56.10`, Wazuh `10.10.56.20`, Splunk `10.10.56.30`,
+Elastic `10.10.56.40`, Kali `10.10.56.50`. Host names (A18, S1-3): `win10-victim`,
+`wazuh-server`, `splunk-server`, `elastic-siem` and `kali` (the owner renamed Kali in sitting 1).
 Agents always point at the SIEM's VMnet10 address.
-The host's Windows firewall treats the VMnet10 adapter as a Public network (no inbound). The
+(S1-1) VMware host-only adapters get no Windows network profile (`Get-NetConnectionProfile` on
+the host lists only the Wi-Fi adapter), so the adapter cannot be set to Public; the control is
+that lab VMs cannot open connections to the host. It is verified from the victim: TCP connects to
+`10.10.56.1` on 445 and 135 fail and a ping times out (runbook 01). Only if one of those checks
+succeeds is a host rule added that blocks inbound from `10.10.56.0/24` (runbook 01 has it). The
 owner uses the host browser for SIEM UIs and `scp` from the host to fetch exports from the SIEM
 VMs (never from the victim, A5; A23 gives the transfer route into and out of the victim).
 (A15) Splunk VM firewall: `ufw` with default deny incoming; 9997/tcp from 10.10.56.10 only;
@@ -306,6 +312,12 @@ screenshot uses only the `soclab` index; because Splunk is reinstalled on a VM t
 indexed data (A14), the cleanup is a check that nothing besides this project's apps and the
 `soclab` index exists (runbook 07).
 (A13, A19) The Linux lab user on the Splunk and Elastic VMs is `hasker`, a lab-only account.
+(S1-3, S1-4) The Wazuh VM's login user is `wazuh-user`. Kali keeps the owner's personal account
+for work outside the lab; all lab work on Kali uses the separate account `kali` (same groups,
+created by the owner). The personal account is never named or recorded anywhere.
+(S1-6) Small configuration files in runbooks are written with `printf '%s\n' 'line' ...` or as
+one-line flow-style YAML, never with typed heredocs or multi-line indented YAML: both broke when
+typed at a VM console in sitting 1.
 (A21) 192.168.35.0/24 is VMware's NAT, not the home LAN: it is not denylisted, the sanitizer
 redacts it as a non-lab address, and NAT addresses are not recorded in `versions.md` (they change
 and are not lab addresses).
@@ -323,19 +335,20 @@ Segment without host adapter (evidence transfer then needs shared folders); brid
 ### D11. Memory budget
 
 Host: ThinkPad T14s Gen 5, Core Ultra 7 155U, 32 GB RAM, 1 TB SSD, Windows 11, VMware
-Workstation. One scenario = victim + one SIEM (+ Kali only for T1110.001). (A20) The victim
-keeps 6 GB, Kali runs with 3 GB, and the Wazuh OVA's hardware compatibility (6.5-7.x) is not
-upgraded:
+Workstation. One scenario = victim + one SIEM (+ Kali only for T1110.001). (A20, S1-5) The victim
+keeps 6 GB, Kali keeps 6 GB (the owner also uses it outside the lab; S1-5 replaces A20's 3 GB),
+and the Wazuh OVA's hardware compatibility (6.5-7.x) is not upgraded:
 
 | VM | RAM | vCPU | Change from today |
 |---|---|---|---|
-| Windows 10 victim | 6 GB (set exactly) | 2-4 | from 6.1 GB, 4 vCPU |
+| Windows 10 victim | 6 GB (set exactly) | 2-4 | from 6.1 GB, 4 vCPU; 6144 MB and 4 vCPU reported in sitting 1 |
 | One SIEM VM (Wazuh OVA, Splunk or Elastic) | 8 GB | 4 | none |
-| Kali | 3 GB | 2 | down from 8 GB, 4 vCPU; powered on only for the T1110.001 runs |
-| **Scenario total** | **14 GB; 17 GB for T1110.001** | | about 18 GB left for the host, about 15 GB during the T1110.001 runs |
+| Kali | 6 GB (S1-5) | not reported | down from 8 GB; powered on only for the T1110.001 runs |
+| **Scenario total** | **14 GB; 20 GB for T1110.001** | | about 18 GB left for the host, about 12 GB during the T1110.001 runs |
 
-The T1110.001 runs are 1 GB over the 16 GB budget of the first draft; that is the consequence of
-A20 (6 GB victim, 3 GB Kali) and applies only while Kali is powered on.
+(S1-5) The T1110.001 scenario is victim 6 + SIEM 8 + Kali 6 = 20 GB of 32 GB, 4 GB over the
+16 GB budget of the first draft; it applies only while Kali is powered on. Lower Kali to 4 GB
+(18 GB in total) if the host becomes slow.
 
 Elastic VM inside 8 GB: Elasticsearch container `mem_limit: 4g` with heap `-Xms2g -Xmx2g` (half
 the container, the documented rule), Kibana `mem_limit: 2g`, about 2 GB for Ubuntu and Docker.
@@ -520,10 +533,11 @@ Decision:
 - (A8) Address policy: kept as-is are `127.0.0.0/8`, `::1`, `0.0.0.0`, `::` and the `-`
   placeholder (they identify nothing). IPv6 link-local `fe80::/10` is redacted, because it can
   embed a MAC address. Tests cover every one of these cases.
-- Lab allowlist: hosts `win10-victim`, `splunk-server`, `elastic-siem` (A18) and the placeholders
-  `wazuh` and `kali` (replaced in Phase 2b by the host names the owner reports in sitting 1); users
-  `labadmin`, `labuser`, `hasker` (A19: the Linux lab account on the Splunk and Elastic VMs; the
-  Wazuh VM's and Kali's login users are added in Phase 2b once the owner reports them), well-known Windows principals (`SYSTEM`, `LOCAL SERVICE`, `NETWORK SERVICE`,
+- Lab allowlist: hosts `win10-victim`, `wazuh-server`, `splunk-server`, `elastic-siem` and `kali`
+  (A18; S1-3: `wazuh-server` and `kali` are the names the owner reported in sitting 1, replacing
+  the placeholder `wazuh`); users `labadmin`, `labuser`, `hasker` (A19: the Linux lab account on
+  the Splunk and Elastic VMs), `wazuh-user` and `kali` (S1-3, S1-4: the Wazuh VM's login user and
+  the lab account on Kali), well-known Windows principals (`SYSTEM`, `LOCAL SERVICE`, `NETWORK SERVICE`,
   `ANONYMOUS LOGON`, `-`, `<host>$`, and, Phase 2a deviation 1, accepted: `NT AUTHORITY`,
   `NT SERVICE`, `BUILTIN`, `WORKGROUP`, `Window Manager`, `Font Driver Host`, `DWM-<n>`,
   `UMFD-<n>`); the list lives in `sanitize/policy.yaml`. (A7) The user that T1136.001 creates is the Atomic test's
@@ -767,7 +781,7 @@ sanitizer); local repository <-> GitHub (the push, irreversible in practice); CI
 | T5 | Raw data committed by mistake | `inbox/` and `.local/` git-ignored; explicit-path staging only (hook) | check fails if anything under `inbox/` or `.local/` is tracked |
 | T6 | Leak reaches GitHub history | Hygiene checks run in the gate before every commit; the owner runs `secret-scanner scan-git .` locally before each push; if something leaks before a push, rewrite locally; if after a push, rotate it (lab credentials are single-use and never reused anywhere) and treat it as public | CI `scan-git` is the backstop, not the defence |
 | T7 | Attack products leave the victim | The LSASS dump is never exported; only the event that shows it was created; the dump is deleted by `-Cleanup` and the snapshot revert | write-up states it; evidence check refuses `.dmp` and any file over the size limit |
-| T8 | Lab reaches the host, home LAN or internet during runs | VMnet10 host-only, NAT NIC disconnected, SIEM ports bound to the lab IP, host firewall Public profile on VMnet10; attack tooling only in VMs (machine rule plus hook) | runbook checklist item "NAT disconnected" ticked in every `run.yaml`; compose template test |
+| T8 | Lab reaches the host, home LAN or internet during runs | VMnet10 host-only, NAT NIC disconnected, SIEM ports bound to the lab IP, lab VMs cannot open connections to the host (S1-1: checked from the victim; a host block rule only as fallback); attack tooling only in VMs (machine rule plus hook) | runbook checklist item "NAT disconnected" ticked in every `run.yaml`; compose template test |
 | T9 | CI logs expose sensitive values | Checks print file, line and check name or term number, never the matched value | tests assert that failure messages do not contain the planted value |
 | T10 | Fabricated or "improved" evidence | Evidence only via the sanitizer from `inbox/`; manifest links each file to the hash of its raw input; outcomes come from `run.yaml` | manifest check; outcome cross-check write-up vs mapping |
 | T11 | Publishing detection gaps helps attackers | Techniques and gaps are textbook public knowledge; no novel evasion is developed | accepted |
@@ -793,11 +807,11 @@ project).
    ------------------------- VMnet10 10.10.56.0/24 (host-only, no DHCP) ----------------------
      |               |                |                 |                     |
   win10-victim     wazuh            splunk-server     elastic-siem           kali
-  .10  6 GB        .20  8 GB        .30  8 GB         .40  8 GB (Docker)     .50  3 GB
+  .10  6 GB        .20  8 GB        .30  8 GB         .40  8 GB (Docker)     .50  6 GB
   Sysmon + 3       OVA 4.14.7       Splunk Ent.       ES + Kibana 9.x        netexec
   agents (one on)  1514/1515/443    9997/8000         9200/5601 on .40 only
 
-   NIC 2 of each VM: VMware NAT, disconnected except during an update window.
+   Other NIC of each VM: VMware NAT, disconnected except during an update window.
    One SIEM powered on at a time.
 ```
 
@@ -872,14 +886,15 @@ against; vendor default credentials (the Wazuh OVA's included) are never written
 documented default credentials".
 - `00-overview.md`: topology, IP plan, memory, the scenario loop, and the order to do things.
 - `01-network.md`: create VMnet10 in the Virtual Network Editor (host-only, DHCP off,
-  10.10.56.0/24, host adapter on); (A21) NIC 1 on VMnet10 with a static address and no gateway,
-  NIC 2 on NAT with DHCP, `optional: true` for the NAT interface in the Ubuntu netplan (VERIFY);
+  10.10.56.0/24, host adapter on); (A21) one NIC on VMnet10 with a static address and no gateway,
+  one on NAT with DHCP, `optional: true` for the NAT interface in the Ubuntu netplan (VERIFY);
   the four VMs other than Elastic (A24: the Elastic VM's VMnet10 NIC and static 10.10.56.40 are
-  configured in runbook 05, and the ping-matrix rows for .40 follow in sitting 4); the Wazuh
-  OVA's static-address method waits for its `/etc/os-release` (Phase 2b); static addresses (Windows
-  `New-NetIPAddress`, Ubuntu netplan, Wazuh OVA, Kali); host firewall profile for the VMnet10
-  adapter; verification (ping matrix inside the lab; no route out with NAT disconnected; A1: TCP
-  connect from Kali to `10.10.56.10:445`).
+  configured in runbook 05, and the ping-matrix rows for .40 follow in sitting 4); static
+  addresses with the recipes that worked in sitting 1 (Windows `New-NetIPAddress`, Ubuntu netplan
+  in a separate one-line file, S1-2: the Wazuh OVA with systemd-networkd, Kali with `nmcli`);
+  S1-1: the check that the victim cannot connect to the host, with the host block rule as a
+  fallback; verification (ping matrix inside the lab; nothing reaches the internet with NAT
+  disconnected; A1: TCP connect from Kali to `10.10.56.10:445`).
 - `02-snapshots.md`: D12 names, when to take, when to revert, "export before revert".
 - `03-victim-baseline.md`: rename to `win10-victim`, create `labadmin`, sign in as `labadmin` and
   only then remove the original account and its profile (threat model T1; Phase 2a deviation 7,
@@ -918,7 +933,8 @@ documented default credentials".
   `wazuh-analysisd -t`, restart, how to read `alerts.json` and `archives.json`.
 - `09-atomic.md`: D17 and D16 step by step in the A24 order (Tamper Protection off, path
   exclusion, NAT window and downloads, NAT off, real-time protection off); `S20-atomic-ready`.
-- `10-kali.md`: RAM to 3 GB for the T1110.001 runs (A20), netexec present, (A25) installer ISOs
+- `10-kali.md`: RAM 6 GB (S1-5), host name `kali` and the lab account `kali` (S1-3, S1-4),
+  netexec present, (A25) installer ISOs
   disconnected from every VM's CD/DVD drive, the 20-word list in `lab/kali/wordlist.txt` (A2:
   generic words; the owner appends the lab password as the last line at run time, never in Git;
   netexec's local-account authentication option).
@@ -976,8 +992,10 @@ Exit criteria: gate green; owner confirms each runbook ran (deviations recorded 
 fixed); `versions.md` complete; field-check exports from all three SIEMs sanitized into
 `evidence/_fieldcheck/` (the sanitizer's first slice is built here, minimal: JSON in, policy
 redactions, manifest; PNG handling comes in Phase 4).
-Owner lab time: 6-8 h (Elastic VM 2-3 h, agents and Sysmon 1.5-2 h, network and snapshots 1 h,
-Atomic setup 1 h, field check 0.5-1 h).
+Owner lab time: about 17-21 h, the sum of the sitting checklist in `docs/phase-reports.md`
+(sitting 0: 0.25 h; sitting 1: about 4.5 h as it actually took on 2026-11-14, troubleshooting
+included, against 2-2.5 h planned; sittings 2-9 as planned: 2-2.5, 1.5-2, 1.5-2, 1-1.5, 2.5-3,
+1.5-2, 1-1.5 and 1-1.5 h). The first estimate was 6-8 h.
 Report format:
 ```
 Built: runbooks 00-11, versions.md, lab/ templates, minimal sanitizer, field-check evidence for <SIEMs>
@@ -1153,12 +1171,12 @@ Deviations from PLAN.md: <list or "none">
 | Phase | Owner lab time | Main work |
 |---|---|---|
 | 1 | 0 h (15 min non-lab) | denylist, GitHub repository, first push |
-| 2 | 6-8 h | VMnet10, Elastic VM, Sysmon, agents, Atomic setup, snapshots, field check |
+| 2 | about 17-21 h (sitting checklist; sitting 1 took about 4.5 h) | VMnet10, Elastic VM, Sysmon, agents, Atomic setup, snapshots, field check |
 | 3 | 3-4 h | Atomic details, stock Wazuh IDs, install rules in three SIEMs, smoke run |
 | 4 | 5-6 h | 12 runs |
 | 5 | 5-7 h | 10 runs, tuning re-runs |
 | 6 | 0.5-1 h | Navigator, review, push, tag |
-| **Total** | **about 20-26 h** | |
+| **Total** | **about 30-39 h** | |
 
 ---
 
@@ -1262,3 +1280,24 @@ Deviations from PLAN.md: <list or "none">
   again with its tests (owner decision, 2026-11-12). D5, D10, D11, D12, D14, D15, D16, D18,
   Section 2 (T13), Section 3, the Phase 2 scope and checklist and R3 updated, each change marked
   with its amendment number. Phase 2 stays in progress.
+- 2026-11-14: owner lab report, sitting 1 (decisions S1-1..S1-6 accepted). The owner ran sitting 1
+  (lab network) on 2026-11-14, about 4.5 h including troubleshooting; the facts are recorded in
+  `docs/lab/versions.md` and the runbooks now carry the commands that worked. Decisions: S1-1
+  VMware host-only adapters get no Windows network profile, so "Public profile for VMnet10" is
+  replaced by the control "lab VMs cannot open connections to the host", verified from the victim
+  (TCP 445 and 135 to 10.10.56.1 fail, ping times out), with a host block rule only as a
+  conditional fallback (D10, T8, runbook 01); S1-2 the Wazuh OVA (Amazon Linux 2023,
+  systemd-networkd) got its static address in sitting 1, nothing is deferred to sitting 6 (D10,
+  runbooks 01 and 08); S1-3 allowlist hosts `wazuh-server` and `kali` replace the placeholders,
+  users `wazuh-user` and `kali` added (D18, `sanitize/policy.yaml`, tests); S1-4 all lab work on
+  Kali uses the separate account `kali`, the owner's personal account there is never named (D10,
+  runbook 10); S1-5 Kali keeps 6 GB, the T1110.001 scenario is 20 GB of 32 GB, "lower Kali to
+  4 GB if the host becomes slow" (D11, Section 3); S1-6 small configuration files are written
+  with `printf '%s\n'` lines or one-line flow-style YAML (D10, all runbooks). Phase 2 owner time
+  replaced by the checklist's sum, about 17-21 h (Phase 2, Section 5). Phase 2 stays in progress.
+  Awaiting acceptance (reality differs from the plan, not covered by S1-1..S1-6): (1) adapter
+  order: on every VM configured in sitting 1 the first adapter is NAT and the second is VMnet10,
+  the reverse of A21's "NIC 1 on VMnet10, NIC 2 on NAT"; D10, the runbooks and
+  `lab/victim/defender-lab-mode.ps1` now say "the NAT adapter" instead of "Network Adapter 2";
+  (2) runbook 07's host check against the Splunk VM's NAT address is written with a placeholder
+  instead of the address the owner used, because A21 says NAT addresses are not recorded.

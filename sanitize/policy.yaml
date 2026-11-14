@@ -18,12 +18,13 @@ addresses:
     - ::/128
 
 allow:
-  # splunk-server and elastic-siem are the host names the owner keeps (A18). `wazuh` and `kali`
-  # are placeholders until the owner reports the real host names in sitting 1 (Phase 2b).
-  hosts: [win10-victim, wazuh, splunk-server, elastic-siem, kali]
-  # hasker is the lab-only Linux account on the Splunk and Elastic VMs (A19). The Wazuh VM's and
-  # Kali's login names are added in Phase 2b, once the owner has reported them.
-  users: [labadmin, labuser, hasker]
+  # splunk-server and elastic-siem are the host names the owner keeps (A18). wazuh-server and
+  # kali are the host names the owner reported in sitting 1 (S1-3, 2026-11-14).
+  hosts: [win10-victim, wazuh-server, splunk-server, elastic-siem, kali]
+  # hasker is the lab-only Linux account on the Splunk and Elastic VMs (A19). wazuh-user is the
+  # Wazuh OVA's login user; kali is the lab-only account on Kali (S1-3, S1-4). The owner's
+  # personal Kali account is deliberately absent, so it would be redacted.
+  users: [labadmin, labuser, hasker, wazuh-user, kali]
   # Well-known Windows principals and the authorities they belong to; they identify nobody.
   principals:
     - SYSTEM
