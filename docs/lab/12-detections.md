@@ -52,6 +52,10 @@ sudo grep -rlE 'sysmon_event1<|sysmon_event_10<|sysmon_event_13<|<if_sid>[^<]*(6
 Expected: `0595-win-sysmon_rules.xml`, `0800-sysmon_id_1.xml`, `0860-sysmon_id_13.xml` and
 `0945-sysmon_id_10.xml`. Report the name of any other file.
 
+A review of the 4.14.7 ruleset by the owner's advisor found three more files that refer to the same
+parents: 0330, 0910 and 0999. They do not seem to compete with the project's rules (old field names,
+Exchange, a list of malicious addresses). This was not checked by Claude and is not confirmed on the VM.
+
 Copy the rule file to the VM:
 
 Runs on: Wazuh VM

@@ -3,9 +3,9 @@
 Status: approved by the owner on 2026-11-11; owner amendments A1-A12 accepted on 2026-11-11 and
 A13-A25 on 2026-11-12 (they replace the A13-A19 of 2026-11-11, see the changelog).
 Phases 1 and 2 done (Phase 2 on 2026-12-26; its ten 2b-2 deviations accepted by the owner the same day).
-Phase 3 in progress since 2026-12-26; its owner decisions P3-1 to P3-6 are marked in the text below.
-Its content is committed (Phase 3a); its eight deviations were accepted by the
-owner on 2026-12-26; the owner lab tasks are open.
+Phase 3 done on 2026-12-27; its owner decisions P3-1 to P3-6 are marked in the text below. Its eight
+content deviations were accepted by the owner on 2026-12-26, the one of the Splunk smoke run with the
+owner's lab report. Phase 4 is next.
 
 A detection-as-code repository for SOC L1 hiring managers. For each technique: one attack (an
 Atomic Red Team test, or one documented Kali procedure) -> one Sigma rule (sometimes two) ->
@@ -1083,10 +1083,10 @@ Owner lab tasks:
       new `S20-atomic-ready`: none of the chosen tests has a dependency.
 - [x] Wazuh manager: the stock rules for the events of this project in `inbox/wazuh/` (command in
       `08-wazuh.md`).
-- [ ] After Claude commits the content: copy `soc_lab_rules.xml` to the manager, run
+- [x] After Claude commits the content: copy `soc_lab_rules.xml` to the manager, run
       `wazuh-analysisd -t`, restart, paste the result; install the Splunk app; import or create
       the Elastic rules (and the T1110 threshold rule as written in its procedure).
-- [ ] Smoke run: T1136.001 on all three SIEMs (full run checklist), into `inbox/`.
+- [x] Smoke run: T1136.001 on all three SIEMs (full run checklist), into `inbox/`.
 Exit criteria: gate green; manager accepts the rules; Splunk app and Elastic rules installed;
 T1136.001 smoke run exported from all three SIEMs (its outcome may be anything; a failure is
 diagnosed before Phase 4 starts).
@@ -1136,6 +1136,10 @@ Deviations from PLAN.md: <list or "none">
 ### Phase 5: evidence and write-ups, part B (network, credential access, tampering)
 
 Techniques: T1110.001 (Kali), T1003.001 (plus the Defender-on run), T1685.005.
+First item, before T1003.001 runs (owner decision, 2026-12-27): tune the Sigma rule
+`t1003_001_lsass_access`, regenerate its conversions, and tune Wazuh rule 100160. Both match the Wazuh
+agent itself (`C:\Program Files (x86)\ossec-agent\wazuh-agent.exe` opens lsass.exe with 0x1fffff when
+its service starts). The owner installs the tuned rules in the three SIEMs before the run.
 Scope: sanitize, mapping outcomes, three write-ups; the brute-force write-up covers the
 threshold logic per SIEM (Splunk correlation, Elastic threshold rule, Wazuh frequency) and which
 was generated from Sigma and which was manual; the log-clearing write-up says what each SIEM
@@ -1397,3 +1401,14 @@ Deviations from PLAN.md: <list or "none">
   has the time at which its rule ran.
   (8) Elastic's prebuilt rules stay disabled. Runbook 05 left that choice to Phase 3; the consequence is
   that `builtin_alerts` for Elastic is always empty.
+- 2026-12-27: Phase 3 done; owner lab report, sittings 11 and 12 (2026-12-26 to 2026-12-27). The rules
+  are installed and accepted in all three SIEMs, the three `siem-ready` snapshots are retaken
+  (`docs/lab/versions.md`), and the T1136.001 smoke run was `detected` in each SIEM (runbook 12,
+  section 6). The outcomes in the mapping stay `not-run` until the evidence is committed in Phase 4.
+  Deviation, accepted by the owner: D12, the victim was not reverted to `S20-atomic-ready` between the
+  Wazuh and the Splunk run. The Atomic cleanup had removed the account, and the export window holds only
+  the events of the Splunk run; its `run.yaml` says so. Runbook 11 now has a check that the revert really
+  happened.
+  Owner decision on T1003.001: the Sigma rule `t1003_001_lsass_access` and Wazuh rule 100160 also match
+  the Wazuh agent, which opens lsass.exe with 0x1fffff when its service starts (seen once in Wazuh and
+  four times in Splunk). No rule changes now; the tuning is the first item of Phase 5.
