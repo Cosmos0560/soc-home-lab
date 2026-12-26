@@ -10,9 +10,9 @@ configuration is only linked and attributed. Installation steps: `docs/lab/04-sy
 | Sysmon download | https://learn.microsoft.com/sysinternals/downloads/sysmon |
 | Sysmon version | recorded in `docs/lab/versions.md` |
 | sysmon-modular repository | https://github.com/olafhartong/sysmon-modular |
-| sysmon-modular commit | not yet recorded (owner, Phase 2) |
-| `sysmonconfig.xml` sha256 | not yet recorded (owner, Phase 2) |
-| Licence at that commit, as read by the owner | not yet recorded (expected MIT) |
+| sysmon-modular commit | `16b1ca42cfb194cddcc2179085298428e432a29d` |
+| `sysmonconfig.xml` sha256 | `C83396E5FE99DE62FB9CFD95E914F187B04294B83345895E81216C07250EA49E` |
+| Licence at that commit, as read by the owner | MIT (file `license.md`) |
 | Override file | none (only added if T1003.001 needs a ProcessAccess include the default lacks) |
 
 ## Sysmon events this project relies on
