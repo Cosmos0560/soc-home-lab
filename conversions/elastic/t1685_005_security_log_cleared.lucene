@@ -1,0 +1,1 @@
+data_stream.dataset:system.security AND (winlog.channel:Security AND event.code:1102)

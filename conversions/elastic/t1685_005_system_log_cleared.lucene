@@ -1,0 +1,1 @@
+data_stream.dataset:system.system AND (winlog.channel:System AND (event.code:104 AND (winlog.provider_name:/[mM][iI][cC][rR][oO][sS][oO][fF][tT]\-[wW][iI][nN][dD][oO][wW][sS]\-[eE][vV][eE][nN][tT][lL][oO][gG]/ OR winlog.provider_name:/[eE][vV][eE][nN][tT][lL][oO][gG]/)))

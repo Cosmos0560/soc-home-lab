@@ -6,8 +6,10 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
+from soclab.convert import check_conversions
 from soclab.denylist import check_denylisted, load_denylist
 from soclab.evidence import check_evidence
+from soclab.fields import check_fields
 from soclab.findings import Finding
 from soclab.hygiene import BINARY_PROBE_BYTES, check_file, is_binary
 from soclab.labtemplates import check_lab_templates
@@ -43,6 +45,8 @@ CHECKS: tuple[tuple[str, Callable[[Path], list[Finding]]], ...] = (
     ("hygiene", check_hygiene),
     ("mapping", check_mapping),
     ("sigma rules", check_sigma_rules),
+    ("conversions", check_conversions),
+    ("fields", check_fields),
     ("runbooks", check_runbooks),
     ("lab templates", check_lab_templates),
     ("sanitize policy", check_policy),

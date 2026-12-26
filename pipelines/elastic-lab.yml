@@ -1,0 +1,68 @@
+# Lab pipeline for Elastic, Lucene syntax (PLAN.md D4, D6). Runs after pySigma's `sysmon` pipeline
+# (which turns a category such as process_creation into the Sysmon log and its event ID) and
+# `ecs_windows`, which was written for Winlogbeat; the lab ships with Elastic Agent.
+# Every fix below names the field-check evidence that makes it necessary.
+name: soc-home-lab Elastic (Elastic Agent, Windows and System integrations)
+priority: 30
+allowed_backends:
+  - lucene
+transformations:
+  # `ecs_windows` maps Image, SourceImage and ParentImage to `.caseless` sub-fields and leaves the
+  # registry data under its Sysmon name. The events have `process.executable`,
+  # `process.parent.executable` and `registry.data.strings` (docs/lab/field-check.md, rows Image,
+  # Parent image and Registry value data; evidence/_fieldcheck/elastic/events.jsonl). Without this
+  # fix the queries return nothing.
+  - id: lab_elastic_fields
+    type: field_name_mapping
+    mapping:
+      process.executable.caseless: process.executable
+      process.parent.executable.caseless: process.parent.executable
+      winlog.event_data.Details: registry.data.strings
+  # Each query names its dataset (docs/lab/field-check.md, row Dataset). `windows.sysmon_operational`
+  # and `system.security` are in evidence/_fieldcheck/elastic/events.jsonl. `system.system` is not:
+  # no field check holds an event of the System log (pipelines/unproven-fields.yaml).
+  - id: lab_elastic_dataset_sysmon
+    type: add_condition
+    conditions:
+      data_stream.dataset: windows.sysmon_operational
+    rule_conditions:
+      - type: logsource
+        product: windows
+        service: sysmon
+  - id: lab_elastic_dataset_security
+    type: add_condition
+    conditions:
+      data_stream.dataset: system.security
+    rule_conditions:
+      - type: logsource
+        product: windows
+        service: security
+  - id: lab_elastic_dataset_system
+    type: add_condition
+    conditions:
+      data_stream.dataset: system.system
+    rule_conditions:
+      - type: logsource
+        product: windows
+        service: system
+  # Lucene compares keyword and wildcard fields case-sensitively, and Windows does not: the field
+  # checks hold C:\Windows\System32\reg.exe as image and C:\Windows\system32\reg.exe in the command
+  # line of the same event. Every text value of these fields becomes a regular expression that
+  # accepts both cases ([cC][rR]...). A Lucene regular expression must match the whole value; the
+  # transformation keeps the wildcards of contains, startswith and endswith as `.*`.
+  - id: lab_elastic_ignore_case
+    type: regex
+    method: ignore_case_brackets
+    field_name_conditions:
+      - type: include_fields
+        fields:
+          - process.executable
+          - process.parent.executable
+          - process.command_line
+          - process.parent.command_line
+          - process.pe.original_file_name
+          - registry.path
+          - registry.data.strings
+          - winlog.provider_name
+          - winlog.event_data.TargetImage
+          - winlog.event_data.GrantedAccess

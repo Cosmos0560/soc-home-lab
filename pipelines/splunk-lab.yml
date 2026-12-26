@@ -1,0 +1,34 @@
+# Lab pipeline for Splunk (PLAN.md D5, D6). Runs after pySigma's `sysmon` pipeline (which turns a
+# category such as process_creation into the Sysmon log and its event ID) and `splunk_windows`.
+# Every fix below names the field-check evidence that makes it necessary.
+name: soc-home-lab Splunk (Universal Forwarder with renderXml)
+priority: 30
+allowed_backends:
+  - splunk
+transformations:
+  # `splunk_windows` writes source="WinEventLog:<channel>". The forwarder sends rendered XML, so all
+  # 13 events of evidence/_fieldcheck/splunk/events.jsonl have source="XmlWinEventLog:<channel>"
+  # (docs/lab/field-check.md, row Channel). Without this fix every search returns nothing.
+  - id: lab_splunk_source
+    type: replace_string
+    regex: '^WinEventLog:'
+    replacement: 'XmlWinEventLog:'
+    field_name_conditions:
+      - type: include_fields
+        fields:
+          - source
+  # The add-on puts the provider of an event into `Name`, not `Provider_Name` (all 13 events of
+  # evidence/_fieldcheck/splunk/events.jsonl).
+  - id: lab_splunk_provider
+    type: field_name_mapping
+    mapping:
+      Provider_Name: Name
+  # The lab keeps its events in one index (lab/splunk/indexes.conf; field `index` of all 13
+  # field-check events). Added last, so it stands first in the search.
+  - id: lab_splunk_index
+    type: add_condition
+    conditions:
+      index: soclab
+    rule_conditions:
+      - type: logsource
+        product: windows

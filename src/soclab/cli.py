@@ -8,8 +8,12 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TextIO
 
+import yaml
+from sigma.exceptions import SigmaError
+
 from soclab import __version__
 from soclab.check import run_checks
+from soclab.convert import ConversionError, convert
 from soclab.repo import RepositoryError
 from soclab.sanitize import SanitizeError, sanitize
 
@@ -19,7 +23,6 @@ EXIT_USAGE = 2
 
 # Subcommands planned for later phases (PLAN.md section 4); each refuses until it exists.
 LATER = {
-    "convert": "Phase 3",
     "navigator": "Phase 6",
     "report": "Phase 4",
 }
@@ -31,6 +34,8 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser("check", help="run every content, drift and hygiene check")
     check.add_argument("--root", type=Path, default=Path(), help="repository root (default: .)")
+    make = commands.add_parser("convert", help="regenerate conversions/ from rules/sigma/")
+    make.add_argument("--root", type=Path, default=Path(), help="repository root (default: .)")
     clean = commands.add_parser(
         "sanitize", help="sanitize one run folder from inbox/ into evidence/ (JSON exports only)"
     )
@@ -59,6 +64,18 @@ def _check(root: Path, out: TextIO, err: TextIO) -> int:
     return EXIT_OK if total == 0 else EXIT_FINDINGS
 
 
+def _convert(root: Path, out: TextIO, err: TextIO) -> int:
+    try:
+        files, removed = convert(root)
+    except (ConversionError, SigmaError, OSError, yaml.YAMLError) as error:
+        print(f"soclab convert: {type(error).__name__}: {error}", file=err)
+        return EXIT_FINDINGS
+    for path in removed:
+        print(f"removed {path}", file=out)
+    print(f"wrote {len(files)} files under conversions/", file=out)
+    return EXIT_OK
+
+
 def _sanitize(root: Path, source: Path, target: Path, out: TextIO, err: TextIO) -> int:
     try:
         results = sanitize(root, source, target)
@@ -85,6 +102,8 @@ def main(
         return exit_.code if isinstance(exit_.code, int) else EXIT_USAGE
     if args.command == "check":
         return _check(args.root, stdout, stderr)
+    if args.command == "convert":
+        return _convert(args.root, stdout, stderr)
     if args.command == "sanitize":
         return _sanitize(args.root, args.source, args.out, stdout, stderr)
     print(f"soclab {args.command}: not implemented yet ({LATER[args.command]})", file=stderr)
