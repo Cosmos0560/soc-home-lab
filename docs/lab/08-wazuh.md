@@ -81,39 +81,41 @@ for your version.
 
 ## 5. Where the project's rules go (Phase 3)
 
-Custom rules live in `/var/ossec/etc/rules/`. In Phase 3 the project's file
-`wazuh/rules/soc_lab_rules.xml` is copied there as `/var/ossec/etc/rules/soc_lab_rules.xml`, then:
+Custom rules live in `/var/ossec/etc/rules/`; an upgrade of the manager does not touch that folder. The
+project's file `wazuh/rules/soc_lab_rules.xml` is installed there in Phase 3, together with the
+checks after it.
+
+The project's rules build on stock rules. This lists the stock rules for the events of this project,
+each with its whole definition:
 
 Runs on: Wazuh VM
 ```bash
-sudo chown wazuh:wazuh /var/ossec/etc/rules/soc_lab_rules.xml
-sudo chmod 660 /var/ossec/etc/rules/soc_lab_rules.xml
-sudo /var/ossec/bin/wazuh-analysisd -t
-sudo systemctl restart wazuh-manager
+mkdir -p ~/xfer
+sudo find /var/ossec/ruleset/rules -name '*.xml' \( -name '*win*' -o -name '*sysmon*' \) -exec awk -v RS='</rule>' '/rule id="(6000[0-9]|6010[0-9]|61600)"/ || /eventID">[^<]*\^(4625|4720|4698|1102|104)\$/ || (FILENAME ~ /sysmon/ && /eventID">[^<]*\^(1|10|13)\$/) { print "== " FILENAME; print $0 "</rule>" }' {} + > ~/xfer/stock-rule-ids.txt
+wc -l ~/xfer/stock-rule-ids.txt
 ```
 
-VERIFY: the owner and group of the files already in `/var/ossec/etc/rules/` (`ls -l`); use the
-same.
+The first version of this step searched for `^4625$` as the whole pattern. It missed 4625, 4720 and
+104, because those IDs stand inside longer patterns such as `^529$|^4625$`, or in another file. This
+command reads whole `<rule>` blocks and finds the ID anywhere in the pattern; the owner ran it on the
+manager.
 
-Phase 3 also needs the IDs of the stock rules the project's rules build on. This lists the stock
-rules for the Security and System events used in this project:
+Copy the list to the host and delete the transfer folder. Stock rules are Wazuh's work: they stay in
+the git-ignored `inbox/`, and the repository only names their IDs:
+
+Runs on: host (PowerShell, in the repository folder)
+```powershell
+New-Item -ItemType Directory -Force inbox/wazuh | Out-Null
+scp wazuh-user@10.10.56.20:xfer/stock-rule-ids.txt inbox/wazuh/stock-rule-ids.txt
+```
 
 Runs on: Wazuh VM
 ```bash
-for id in 4625 4720 4698 1102 104; do echo "== event $id"; sudo grep -rn -B8 "eventID\">^$id\$<" /var/ossec/ruleset/rules/ | grep -E "<rule id=|<description>|<if_sid>|<if_group>|eventID"; done
+rm -r ~/xfer
 ```
 
-and for the Sysmon events 1, 10 and 13:
-
-Runs on: Wazuh VM
-```bash
-sudo grep -rln -i "sysmon" /var/ossec/ruleset/rules/
-for id in 1 10 13; do echo "== sysmon event $id"; sudo grep -rn -i -B8 "eventID\">^$id\$<" /var/ossec/ruleset/rules/*sysmon* | grep -E "<rule id=|<description>|<if_sid>|<if_group>|eventID"; done
-```
-
-VERIFY: the field name `win.system.eventID` and the regular-expression form `^4625$` used in the
-stock Windows rules (open one file from the first command and compare); adjust the pattern if the
-stock rules write it differently.
+VERIFY: after an upgrade of the manager, run the list again and compare it: the IDs in `if_sid` of
+`wazuh/rules/soc_lab_rules.xml` belong to version 4.14.7.
 
 ## 6. Reading `alerts.json` and `archives.json`
 

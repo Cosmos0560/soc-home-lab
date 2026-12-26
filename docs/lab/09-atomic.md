@@ -91,12 +91,13 @@ $PSDefaultParameterValues = @{ "Invoke-AtomicTest:PathToAtomicsFolder" = "C:\Ato
 Get-Command Invoke-AtomicTest | Format-Table Name, Version, Source
 ```
 
-Phase 3 continues here: the procedures then add `Invoke-AtomicTest <technique> -ShowDetailsBrief`
-for the six victim techniques and `-GetPrereqs` for the chosen test GUIDs, still in the NAT
-window. The `-ShowDetailsBrief` output is saved on the victim as `C:\soclab\showdetails.txt` and
-reaches the host as `inbox/atomics/showdetails.txt` through the SIEM-VM route of runbook 03,
-section B2, in the victim -> host direction (amendment A23); the transfer folder is deleted
-afterwards.
+The tests chosen in Phase 3 have no prerequisites, so `-GetPrereqs` is not used and Phase 3 needs no
+NAT window and no new `S20-atomic-ready` (PLAN.md P3-3). The owner ran `Invoke-AtomicTest <technique>
+-ShowDetailsBrief` for the six victim techniques later, from `S20-atomic-ready` with NAT
+disconnected. The output was saved on the victim as `C:\soclab\showdetails.txt` and reached the host as
+`inbox/atomics/showdetails.txt` through the SIEM-VM route of runbook 03, section B2, in the victim ->
+host direction (amendment A23); the transfer folder was deleted afterwards. The complete command
+of each run is in its procedure under `docs/lab/procedures/`.
 
 ## 5. Disconnect NAT
 

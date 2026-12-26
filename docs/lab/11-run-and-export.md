@@ -135,26 +135,42 @@ or as a saved search, for the same window (PLAN.md D5).
 
 ### Elastic
 
-On the Elastic VM, write the query to a file and run it with the `elastic` user (curl asks for the
-password), then copy the result to the host. The file is written with `printf '%s\n'`, one
-argument per line of the file, not with a typed heredoc (owner decision S1-6); `python3 -m
-json.tool` then prints it back and fails if a quote or bracket was mistyped. A double quote or
-backslash inside the Lucene query is escaped with a backslash, as JSON requires; a query that
-contains a single quote cannot be typed this way: stop and report it.
+The search bodies are written by a small script,
+[lab/elastic/build_query.py](../../lab/elastic/build_query.py), from the committed `.lucene` files and
+the run window, so no query is typed or escaped by hand (PLAN.md P3-6). It uses only the standard
+library of the VM's `python3`, sends nothing and asks for no password. Copy it and the queries to the
+VM once per batch:
+
+Runs on: host (PowerShell, in the repository folder)
+```powershell
+scp lab/elastic/build_query.py hasker@10.10.56.40:elastic/
+scp @(Get-ChildItem conversions/elastic/*.lucene | ForEach-Object { "conversions/elastic/$($_.Name)" }) hasker@10.10.56.40:elastic/
+```
+
+(PowerShell does not expand `*.lucene` for `scp`, so the second line builds the list of files. It
+asks for the password once.)
+
+Then give it the window (UTC) and the rules of the technique; the example is T1136.001. It writes
+`query.json` and `query-alerts.json` and prints both: compare the times and the rule text before you go
+on. `curl` then asks for the password of the `elastic` user:
 
 Runs on: Elastic VM (in ~/elastic)
 ```bash
-printf '%s\n' '{"size": 100, "sort": [{"@timestamp": "asc"}], "query": {"bool": {"filter": [' '{"range": {"@timestamp": {"gte": "2026-11-11T12:00:00Z", "lt": "2026-11-11T12:02:00Z"}}},' '{"term": {"host.name": "win10-victim"}},' '{"query_string": {"query": "<the Lucene query from conversions/elastic/<rule>.lucene>"}}' ']}}}' > query.json
-python3 -m json.tool query.json
+python3 build_query.py 2026-11-11T12:00:00Z 2026-11-11T12:02:00Z t1136_001_*.lucene
 curl -s --cacert lab-ca.crt -u elastic -H "Content-Type: application/json" "https://10.10.56.40:9200/logs-*/_search" -d @query.json -o events.json -w 'HTTP %{http_code}\n'
 curl -s --cacert lab-ca.crt -u elastic -H "Content-Type: application/json" "https://10.10.56.40:9200/.alerts-security.alerts-default/_search" -d @query-alerts.json -o alerts.json -w 'HTTP %{http_code}\n'
 ```
 
+Without a rule file the script asks for every event of the window: use that when a rule found
+nothing, so the write-up can say whether the events were there.
+
 Expected: `HTTP 200` for each request, before anything is copied with `scp`. A wrong password
 returns `HTTP 401`, and the error text is then inside the output file.
 
-`query-alerts.json` is the same query without the `host.name` term and the `query_string`
-filter (alerts carry the rule's name in `kibana.alert.rule.name`). VERIFY: the alerts index name
+`query-alerts.json` has no host and no rule filter (alerts carry the rule's name in
+`kibana.alert.rule.name`), and its window ends 20 minutes later than the run: an alert has the time at
+which the rule ran, not the time of the event. Search for alerts only after the rules have run once
+more (they run every 5 minutes, runbook 12). VERIFY: the alerts index name
 against the Elastic Security "Alerts" documentation for your STACK_VERSION.
 
 Runs on: host (PowerShell, in the repository folder)
@@ -253,7 +269,7 @@ Runs on: Splunk VM (Splunk Web search in the host browser)
 index=soclab host=win10-victim earliest="<FROM>" latest="<TO>" ((source="XmlWinEventLog:Microsoft-Windows-Sysmon/Operational" (EventCode=1 OR EventCode=13)) OR (source="XmlWinEventLog:Security" EventCode=4625))
 ```
 
-Runs on: Elastic VM (the `query_string` in query.json)
+Runs on: Elastic VM (saved as fieldcheck.lucene, for build_query.py)
 ```text
 (data_stream.dataset:"windows.sysmon_operational" AND event.code:("1" OR "13")) OR (data_stream.dataset:"system.security" AND event.code:"4625")
 ```
