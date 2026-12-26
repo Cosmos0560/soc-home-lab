@@ -313,3 +313,89 @@ updated). The owner extended deviation 7: NTP is off and VMware time sync is on 
 (Kali, Elastic, Splunk and Wazuh), not only for Kali and the Elastic VM. The owner also reported some of
 the missing values; the list under "Phase 2b: owner lab tasks" shows what is closed and what stays open.
 The report above is kept as it was written.
+
+### Phase 3a report (2026-12-26): detection content committed, owner lab tasks open
+
+Phase 3 is **not** done. The content is committed; nothing has run in the lab. Every outcome in
+`mapping/mapping.yaml` is `not-run`, and no rule has been loaded by a real SIEM yet.
+
+```
+Built: decisions P3-1 to P3-6; 13 Sigma rules; pipelines/splunk-lab.yml and elastic-lab.yml; `python -m soclab convert` with 25 committed queries (13 Splunk, 12 Elastic, 1 unsupported), a Splunk app of 13 saved searches, an Elastic import file of 12 disabled rules and a manifest; 13 Wazuh rules (100110-100172); the mapping of all seven techniques; seven procedures; docs/incidents/TEMPLATE.md; lab/elastic/build_query.py; runbooks 08, 09 and 11 corrected; runbook 12; five more steps in `soclab check` (references, sigma rules, conversions, wazuh rules, fields)
+Tests added: 290 (1091 -> 1381 in the full suite): Sigma metadata, tags and the offline sigma check; conversion drift, version mismatch, unsupported; every converted query and every Wazuh rule condition on synthetic events; Lucene regular expressions (length, open ends, reserved characters); the Elastic export; field proof; Wazuh structure; mapping references in both directions; procedures and template; the query script; the numbers in runbook 12; the T1136.001 test account in the sanitizer
+Real coverage: 99.93% (full gate on commit 5771073, Windows 3.13.14 and WSL 3.14.4, 1381 passed on both)
+Known gaps: no lab run yet; nine fields or logs in Splunk and Elastic and three in Wazuh are unproven (table below); Elastic has no conversion of the burst rule, only a threshold rule made by hand; Elastic alerts of the project carry the ATT&CK ID only as a tag, without a threat block; Splunk's fixed 5-minute slots can split a burst of 10 to 18 failures; Wazuh process rules miss a program without a version resource; Elastic's prebuilt rules are disabled, so its builtin_alerts say nothing; lsass access with an unusual access mask is missed in all three SIEMs; the synthetic events and the small evaluators in tests/ show that a query says what its rule means, not that a SIEM behaves that way; `src/soclab/__main__.py` 0% (subprocess only)
+Deviations from PLAN.md: eight, awaiting acceptance (PLAN.md changelog, "Phase 3a deviations"): more `soclab check` steps; listed unproven fields do not fail the check; Provider_Name mapped to Name in Splunk; several stock parents and raised levels in the Wazuh rules; Wazuh process rules match originalFileName only; 10-minute threshold window in Elastic; 20 minutes added to the alert export window; Elastic prebuilt rules stay disabled
+```
+
+**Open owner lab tasks, in this order** (runbook 12):
+
+1. Wazuh: rotate the indexer and API passwords (section 1).
+2. Wazuh: list the stock files that use the same parents; report any file beyond the four expected ones
+   (section 2).
+3. Wazuh: install `soc_lab_rules.xml`, run `wazuh-analysisd -t`, restart; paste the result (section 2).
+4. Splunk: install the app (section 3).
+5. Elastic: import and enable the 12 rules, then create the T1110.001 threshold rule by hand (section 4).
+6. Retake the three `siem-ready` snapshots; report the dates (section 5).
+7. Smoke run T1136.001 on Wazuh, Splunk and Elastic, with exports, screenshots and `run.yaml` in
+   `inbox/t1136-001-local-account/<siem>/` (section 6).
+
+**Converted and unsupported rules** (`conversions/manifest.yaml`):
+
+| Sigma rule | Splunk | Elastic | Wazuh rule (by hand) |
+|---|---|---|---|
+| `t1110_001_failed_network_logon` | converted | converted | 100110 |
+| `t1110_001_failed_network_logon_burst` | converted | unsupported: Backend does not support correlation rules. | 100111 |
+| `t1059_001_powershell_encoded_command` | converted | converted | 100120 |
+| `t1136_001_local_account_created` | converted | converted | 100130 |
+| `t1136_001_net_user_add` | converted | converted | 100131 |
+| `t1547_001_run_key_set` | converted | converted | 100140 |
+| `t1053_005_schtasks_create` | converted | converted | 100150 |
+| `t1053_005_task_registered` | converted | converted | 100151 |
+| `t1003_001_lsass_access` | converted | converted | 100160 |
+| `t1003_001_comsvcs_minidump` | converted | converted | 100161 |
+| `t1685_005_security_log_cleared` | converted | converted | 100170 |
+| `t1685_005_system_log_cleared` | converted | converted | 100171 |
+| `t1685_005_wevtutil_clear` | converted | converted | 100172 |
+
+**Unproven fields** (`pipelines/unproven-fields.yaml`; the field checks hold the events 1, 13 and 4625):
+
+| SIEM | Event | Fields | Rule |
+|---|---|---|---|
+| Splunk | Sysmon 10 | `SourceImage`, `TargetImage`, `GrantedAccess` | `t1003_001_lsass_access` |
+| Splunk | System 104 | `source=XmlWinEventLog:System` | `t1685_005_system_log_cleared` |
+| Elastic | Sysmon 10 | `process.executable`, `winlog.event_data.TargetImage`, `winlog.event_data.GrantedAccess` | `t1003_001_lsass_access` |
+| Elastic | System 104 | `data_stream.dataset=system.system`, `winlog.channel=System` | `t1685_005_system_log_cleared` |
+| Wazuh | Sysmon 10 | `sourceImage`, `targetImage`, `grantedAccess` (under `data.win.eventdata`) | 100160 |
+
+**What only a real run can prove:**
+
+- Wazuh: that the manager accepts the file; that a level 0 rule is tried first and then the higher
+  level, which is the reason for the parents chosen (from memory, not from documentation); that no stock
+  file outside the seven known ones takes an event first; that lookaheads work in its `pcre2`; on which
+  of the two paths event 1102 arrives.
+- Wazuh burst: whether `frequency="10"` fires on the tenth event, and whether failures that stock rule
+  60204 has already reported still count for 100111. The run makes 20 failures.
+- Splunk: that `source`, `Name` and the backslashes in the saved searches behave as in the ad hoc
+  searches; that the app shows its 13 searches.
+- Elastic: that the import accepts the file; that keyword and wildcard fields take the regular
+  expressions; that `index.max_regex_length` is at its default; that overlapping look-back times create
+  no duplicate alerts; that a threshold rule accepts Lucene.
+- Sysmon: that the pinned configuration logs event 10 for lsass.exe with the access mask of this test,
+  event 13 for the Run key, and event 1 for each program of the tests.
+- T1685.005: that the agent sends 1102 and 104 after the logs have been emptied.
+- T1136.001: that the sanitizer accepts events whose command line holds the public Atomic password. If
+  it refuses them, no exception is added; the owner decides.
+- The execution log of Invoke-AtomicRedTeam: the name of its UTC column.
+
+**Closeness to SigmaHQ.** No rule was copied, and none was compared with SigmaHQ, because Claude cannot
+reach it. The rules were written from the events and the Atomic tests. They describe common behaviour,
+so SigmaHQ very likely has similar ones, and they are not claimed as new:
+`t1059_001_powershell_encoded_command.yml`, `t1136_001_local_account_created.yml`,
+`t1136_001_net_user_add.yml`, `t1547_001_run_key_set.yml`, `t1053_005_schtasks_create.yml`,
+`t1053_005_task_registered.yml`, `t1003_001_lsass_access.yml`, `t1003_001_comsvcs_minidump.yml`,
+`t1685_005_security_log_cleared.yml`, `t1685_005_system_log_cleared.yml`,
+`t1685_005_wevtutil_clear.yml` and `t1110_001_failed_network_logon.yml`. If the owner finds that one is
+a copy in substance, D24 applies (`related`, original authors, DRL notice).
+
+Also changed: a comment in `lab/victim/audit-policy.ps1` now names T1685.005, so the hash of the file
+differs from the copy on the victim. The commands are the same; the copy need not be replaced.
