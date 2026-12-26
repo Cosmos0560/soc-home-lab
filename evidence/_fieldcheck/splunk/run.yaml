@@ -1,0 +1,24 @@
+agent: splunk-uf
+checklist:
+  defender_lab_mode: true
+  nat_disconnected: true
+  only_this_agent_running: true
+  time_synced: true
+  ui_timezone_utc: true
+end_utc: '2026-12-26T00:08:00Z'
+failed_attempts: null
+notes: Actions ran 00:06:17Z to 00:06:30Z in a non-elevated PowerShell. No Sysmon
+  13 for the soclab-fieldcheck key (not covered by the Sysmon config); the exported
+  Sysmon 13 events are background activity.
+outcome_observed: null
+procedure:
+  atomic_guid: null
+  kind: fieldcheck
+  runs_on: victim
+run_id: R-FIELDCHECK-splunk-20261226T0006Z
+schema: 1
+siem: splunk
+start_utc: '2026-12-26T00:06:00Z'
+technique: null
+technique_key: _fieldcheck
+time_source: victim-clock

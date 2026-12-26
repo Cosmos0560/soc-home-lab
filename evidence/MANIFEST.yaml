@@ -1,0 +1,49 @@
+files:
+  evidence/_fieldcheck/elastic/events.jsonl:
+    policy_sha256: b1e166ab0f4380db456ceed7e22987fa9cda61da59d9ed5507ca996098176d64
+    redactions:
+      dropped_field: 90
+      ip: 54
+      process_guid: 62
+      profile_path: 8
+      sid: 29
+    sanitizer: 0.1.0
+    sha256: fdc43fbbb135d3b511e2f8ebff59ecaa7efe5a949cc687516902a707e87d7b87
+    source_sha256: d8eb37bbbf7e4a447a2448e3b6dfa303a663a82ef2d57cb37a2061980f156065
+  evidence/_fieldcheck/elastic/run.yaml:
+    policy_sha256: b1e166ab0f4380db456ceed7e22987fa9cda61da59d9ed5507ca996098176d64
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: f84ea1f81ebfa1805c060691e43d4e99e4f6d353e0f4588dbf75c7b508db54c8
+    source_sha256: c9ac009a374587e2ee81b4cc8bb71f770cc4e0a3daef0c195238a8d4bfcc86aa
+  evidence/_fieldcheck/splunk/events.jsonl:
+    policy_sha256: b1e166ab0f4380db456ceed7e22987fa9cda61da59d9ed5507ca996098176d64
+    redactions:
+      process_guid: 83
+      profile_path: 12
+      sid: 3
+    sanitizer: 0.1.0
+    sha256: 505b3edf8b5fc67ce77f32259d2c3bfeac85b8514e59199430d1b86754f8f675
+    source_sha256: d7582595057f92bbb6749d9506ca14960d978f6107b4070f9169bf82872e8673
+  evidence/_fieldcheck/splunk/run.yaml:
+    policy_sha256: b1e166ab0f4380db456ceed7e22987fa9cda61da59d9ed5507ca996098176d64
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: 45625eb8635180e347573cdc58e1cf4547405d396662eb4ce70a99974da9ad19
+    source_sha256: 12be4001caa5c6efbba71a6b362e78c0b398b709ea1ba45eed1b0f58ee8d78cc
+  evidence/_fieldcheck/wazuh/events.jsonl:
+    policy_sha256: b1e166ab0f4380db456ceed7e22987fa9cda61da59d9ed5507ca996098176d64
+    redactions:
+      dropped_field: 17
+      process_guid: 96
+      sid: 4
+    sanitizer: 0.1.0
+    sha256: e343bbb052b5409cc1b77698da9f71a3cf9a66891bbe1717c3c354ec70c58d5a
+    source_sha256: 2e08ae57bc988a56b687b17810eadf4ca6c40116f04214d2ba2174758eea31a8
+  evidence/_fieldcheck/wazuh/run.yaml:
+    policy_sha256: b1e166ab0f4380db456ceed7e22987fa9cda61da59d9ed5507ca996098176d64
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: b55177d287b9063c7c37031a402ea0f1b7f483507c5f0f74a04b7c45e7f84b67
+    source_sha256: 95c234dadb47b435078b084000645326a698ffb3bdc55b8c65a2b3ccd32c7c75
+schema: 1

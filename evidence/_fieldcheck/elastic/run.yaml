@@ -1,0 +1,22 @@
+agent: elastic-agent
+checklist:
+  defender_lab_mode: true
+  nat_disconnected: true
+  only_this_agent_running: true
+  time_synced: true
+  ui_timezone_utc: true
+end_utc: '2026-12-26T00:48:00Z'
+failed_attempts: null
+notes: Actions ran between 00:46:30Z and 00:47:21Z in a non-elevated PowerShell.
+outcome_observed: null
+procedure:
+  atomic_guid: null
+  kind: fieldcheck
+  runs_on: victim
+run_id: R-FIELDCHECK-elastic-20261226T0046Z
+schema: 1
+siem: elastic
+start_utc: '2026-12-26T00:46:00Z'
+technique: null
+technique_key: _fieldcheck
+time_source: victim-clock

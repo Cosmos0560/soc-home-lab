@@ -1,0 +1,25 @@
+agent: wazuh-agent
+checklist:
+  defender_lab_mode: true
+  nat_disconnected: true
+  only_this_agent_running: true
+  time_synced: true
+  ui_timezone_utc: true
+end_utc: '2026-12-25T22:58:37Z'
+failed_attempts: null
+notes: Actions ran 22:53:31Z to 22:54:22Z in an elevated PowerShell; the end time
+  is the end of the export window. No Sysmon 13 for the soclab-fieldcheck key (not
+  covered by the Sysmon config); the exported Sysmon 13 events are Windows Update
+  background activity.
+outcome_observed: null
+procedure:
+  atomic_guid: null
+  kind: fieldcheck
+  runs_on: victim
+run_id: R-FIELDCHECK-wazuh-20261225T2253Z
+schema: 1
+siem: wazuh
+start_utc: '2026-12-25T22:53:00Z'
+technique: null
+technique_key: _fieldcheck
+time_source: victim-clock

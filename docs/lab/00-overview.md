@@ -86,6 +86,9 @@ Do the runbooks in this order. Each one says which snapshot to take at its end.
 Record every version, commit, digest and snapshot date in [versions.md](versions.md) (paste the
 values in chat; Claude writes them in).
 
+The field names each SIEM really uses, taken from the sanitized field checks, are in
+[field-check.md](field-check.md); the Phase 3 rules and pipelines are written against that table.
+
 ## The scenario loop (Phases 3-5)
 
 Per SIEM batch, so each SIEM boots once:
