@@ -4,6 +4,7 @@ Status: approved by the owner on 2026-11-11; owner amendments A1-A12 accepted on
 A13-A25 on 2026-11-12 (they replace the A13-A19 of 2026-11-11, see the changelog).
 Phases 1 and 2 done (Phase 2 on 2026-12-26; its ten 2b-2 deviations accepted by the owner the same day).
 Phase 3 in progress since 2026-12-26; its owner decisions P3-1 to P3-6 are marked in the text below.
+Its content is committed (Phase 3a); the owner lab tasks are open and its deviations await acceptance.
 
 A detection-as-code repository for SOC L1 hiring managers. For each technique: one attack (an
 Atomic Red Team test, or one documented Kali procedure) -> one Sigma rule (sometimes two) ->
@@ -730,6 +731,8 @@ soc-home-lab/
     mapping.py      # D8 loader and cross-reference checks
     ids.py          # ATT&CK, tactic, Atomic GUID, Wazuh ID forms
     convert.py      # D9 conversion + manifest + drift
+    fields.py       # D6 field proof: evidence or pipelines/unproven-fields.yaml
+    references.py   # D8: no rule, procedure or write-up outside the mapping
     sigma_rules.py  # rule metadata checks beyond sigma check (author, tags, DRL notice)
     wazuh.py        # D-structural checks of Wazuh XML
     writeups.py     # D20 checks
@@ -739,23 +742,26 @@ soc-home-lab/
     hygiene.py  denylist.py          # D19
     report.py       # README parity matrix block
   rules/sigma/<technique>_<what>.yml
-  pipelines/splunk-lab.yml  pipelines/elastic-lab.yml
+  rules/sigma-validation.yml                  # D21 step 5
+  pipelines/splunk-lab.yml  pipelines/elastic-lab.yml  pipelines/unproven-fields.yaml
   conversions/manifest.yaml
   conversions/splunk/<rule>.spl  conversions/splunk/savedsearches.conf
-  conversions/elastic/<rule>.lucene  conversions/elastic/<rule>.ndjson (if format available)
+  conversions/splunk/app.conf
+  conversions/elastic/<rule>.lucene  conversions/elastic/soc-home-lab-rules.ndjson
   wazuh/rules/soc_lab_rules.xml
   mapping/mapping.yaml
   navigator/soc-home-lab.layer.json
   sanitize/policy.yaml
   lab/                                        # templates the owner copies into the VMs
     elastic/docker-compose.yml  elastic/.env.example  elastic/elastic-agent.yml.example
+    elastic/build_query.py                    # P3-6
     splunk/inputs.conf  splunk/outputs.conf.example  splunk/indexes.conf
     wazuh/agent-localfile.xml  wazuh/manager-logall.xml
     victim/audit-policy.ps1  victim/powershell-logging.ps1  victim/defender-lab-mode.ps1
     sysmon/README.md
     run.yaml.example
   docs/
-    lab/00-overview.md ... 11-run-and-export.md  lab/versions.md  lab/procedures/<technique>.md
+    lab/00-overview.md ... 12-detections.md  lab/versions.md  lab/procedures/<technique-key>.md
     incidents/TEMPLATE.md  incidents/<technique>.md
     evidence-handling.md  parity.md  phase-reports.md
   LICENSES/DRL-1.1.txt  LICENSES/DRL-1.1-NOTICE.md     # only if a rule is derived
@@ -1370,3 +1376,23 @@ Deviations from PLAN.md: <list or "none">
   is finished in code, without a `threat` block (D4). P3-5: `writeup: null` while all outcomes are
   `not-run` (D8). P3-6: runbook 11 builds the Elastic `query.json` from the committed `.lucene` file with
   a standard-library Python script instead of typing the query.
+- 2026-12-26: Phase 3a deviations, awaiting acceptance.
+  (1) D21 step 6: `soclab check` has four more steps than the plan names for Phase 3: conversions, Wazuh
+  rules, fields and references. The field proof of D6 is therefore part of the gate's own report and
+  not only a test.
+  (2) D6: a field that no field check can prove yet does not fail the check when it is listed in
+  `pipelines/unproven-fields.yaml` (Sysmon 10 in all three SIEMs, the System log in Splunk and
+  Elastic). An entry that evidence proves later must be removed.
+  (3) D6: one fix that the owner's brief did not name: in Splunk the provider of an event is in the
+  field `Name`, so `Provider_Name` is mapped to it.
+  (4) Phase 3 scope: a Wazuh rule names several stock parents, not one: the general rule and the stock
+  rules that could take the event first. Its level is at least that of every stock rule it takes over,
+  so two rules (100120, 100131) are level 12 while their Sigma rules are `medium`.
+  (5) Wazuh process rules match `originalFileName` only, because the fields of one Wazuh rule are joined
+  with AND. The Sigma rules also match the path of the image.
+  (6) The Elastic threshold rule of T1110.001 searches 10 minutes instead of the 5 of the Sigma rule,
+  because events arrive late. Its outcome can be `partial` at best (D9).
+  (7) Runbook 11: the window for exported Elastic alerts ends 20 minutes after the run, because an alert
+  has the time at which its rule ran.
+  (8) Elastic's prebuilt rules stay disabled. Runbook 05 left that choice to Phase 3; the consequence is
+  that `builtin_alerts` for Elastic is always empty.

@@ -85,6 +85,17 @@ Do the runbooks in this order. Each one says which snapshot to take at its end.
     snapshot `K10-ready`.
 11. [11 Run and export](11-run-and-export.md): the per-run checklist, exports, screenshots,
     `run.yaml`, and the Phase 2 field check.
+12. [12 Detections](12-detections.md) (Phase 3): the project's rules in the three SIEMs, the
+    `siem-ready` snapshots retaken, and the smoke run with T1136.001.
+
+The attack of each technique has its own procedure with complete commands:
+[T1110.001](procedures/t1110-001-smb-password-guessing.md),
+[T1059.001](procedures/t1059-001-powershell-encoded-command.md),
+[T1136.001](procedures/t1136-001-local-account.md),
+[T1547.001](procedures/t1547-001-registry-run-key.md),
+[T1053.005](procedures/t1053-005-scheduled-task.md),
+[T1003.001](procedures/t1003-001-lsass-comsvcs.md) and
+[T1685.005](procedures/t1685-005-clear-event-logs.md).
 
 Record every version, commit, digest and snapshot date in [versions.md](versions.md) (paste the
 values in chat; Claude writes them in).

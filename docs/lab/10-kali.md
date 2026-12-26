@@ -115,8 +115,8 @@ has the 20-word list without the password and no ISO attached.
 
 ## 6. At run time (Phase 5): append the password, run, revert
 
-This section is used in Phase 5; the exact netexec command is in the T1110.001 procedure written
-in Phase 3. Append the password of `labuser` as the last line without it entering the shell
+This section is used in Phase 5; the whole run is in the
+[T1110.001 procedure](procedures/t1110-001-smb-password-guessing.md). Append the password of `labuser` as the last line without it entering the shell
 history:
 
 Runs on: Kali

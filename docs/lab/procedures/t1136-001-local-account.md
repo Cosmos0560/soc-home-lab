@@ -4,7 +4,8 @@
 default values of the Atomic test (PLAN.md A7). The password is visible in the command line of
 the events, and is not repeated in this repository.
 
-This is also the smoke run of Phase 3 on all three SIEMs (runbook 12).
+This is also the smoke run of Phase 3 on all three SIEMs (runbook
+[12](../12-detections.md)).
 
 | | |
 |---|---|

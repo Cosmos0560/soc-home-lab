@@ -10,4 +10,4 @@
 - Phase 3 (in progress): 13 Sigma rules; `python -m soclab convert` with committed Splunk and Elastic
   conversions, a manifest and a drift check; a list of the event fields that no evidence proves yet;
   13 hand-written Wazuh rules; the mapping of all seven techniques (every outcome `not-run`), one
-  procedure per technique and the write-up template.
+  procedure per technique, the write-up template, and runbook 12 (install the rules, smoke run).

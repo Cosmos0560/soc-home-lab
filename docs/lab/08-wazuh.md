@@ -82,8 +82,8 @@ for your version.
 ## 5. Where the project's rules go (Phase 3)
 
 Custom rules live in `/var/ossec/etc/rules/`; an upgrade of the manager does not touch that folder. The
-project's file `wazuh/rules/soc_lab_rules.xml` is installed there in Phase 3, together with the
-checks after it.
+project's file `wazuh/rules/soc_lab_rules.xml` is installed there by runbook
+[12](12-detections.md), section 2.
 
 The project's rules build on stock rules. This lists the stock rules for the events of this project,
 each with its whole definition:

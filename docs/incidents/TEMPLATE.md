@@ -39,7 +39,7 @@ Built-in alerts of the same runs:
 |---|---|
 | Wazuh | <rule IDs and descriptions, or "none recorded"> |
 | Splunk | none: Splunk Free has no alerting |
-| Elastic | <prebuilt rules that alerted, or "none recorded"> |
+| Elastic | none: no prebuilt rule was enabled (runbook 12, section 4) |
 
 An empty `builtin_alerts` for Wazuh must never be read as "Wazuh has no built-in detection": the
 project's rules are placed in front of stock rules that would otherwise have alerted on the same event
