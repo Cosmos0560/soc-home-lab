@@ -17,9 +17,10 @@ and check that all three agent services are stopped (runbook 06, section 4).
 
 ## 1. Pick the atomics commit (host)
 
-In the host browser, open https://github.com/redcanaryco/atomic-red-team and note the full
-40-character hash of the newest commit on the default branch. That commit is the pin; paste it in
-chat (it goes into `versions.md` and, in Phase 3, into `mapping/mapping.yaml`).
+The pin is commit `145712bc6e89d567245eb3219459e09f7cd8db16` of
+https://github.com/redcanaryco/atomic-red-team: the newest commit with a verified signature on the day
+the owner chose it (a newer one was an unsigned docs-generator commit). It is recorded in `versions.md`
+and, in Phase 3, in `mapping/mapping.yaml`.
 
 ## 2. Tamper Protection off (Windows Security, GUI only)
 
@@ -57,36 +58,34 @@ Get-InstalledModule -Name invoke-atomicredteam, powershell-yaml | Format-Table N
 ```
 
 Accept the NuGet provider prompt and the untrusted-repository prompt for PSGallery if they
-appear. VERIFY: module names and the install command against the Invoke-AtomicRedTeam wiki page
-"Installing Invoke-AtomicRedTeam".
+appear. The installed versions are in `versions.md`.
 
-Download the atomics at the pinned commit, with `<commit>` replaced by the hash from step 1. The
-zip file is saved and unpacked inside `C:\AtomicRedTeam`, which is excluded:
+Download the atomics at the pinned commit. The zip file is saved and unpacked inside
+`C:\AtomicRedTeam`, which is excluded:
 
 Runs on: victim (elevated PowerShell)
 ```powershell
-$commit = "<commit>"
+$commit = "145712bc6e89d567245eb3219459e09f7cd8db16"
 $work = "C:\AtomicRedTeam\download"
 New-Item -ItemType Directory -Force $work | Out-Null
 Invoke-WebRequest -UseBasicParsing -Uri "https://github.com/redcanaryco/atomic-red-team/archive/$commit.zip" -OutFile "$work\atomic-red-team-$commit.zip"
+Get-FileHash -Algorithm SHA256 "$work\atomic-red-team-$commit.zip"
 Expand-Archive -Path "$work\atomic-red-team-$commit.zip" -DestinationPath "$work\art" -Force
 Move-Item -Path "$work\art\atomic-red-team-$commit\atomics" -Destination C:\AtomicRedTeam\atomics
 Remove-Item -Recurse -Force $work
 Get-ChildItem C:\AtomicRedTeam\atomics -Directory | Measure-Object
 ```
 
-Expected: several hundred technique folders. If Defender still quarantines files under
-`C:\AtomicRedTeam` (Windows Security -> Protection history), stop and report which technique
-folders were affected and whether step 3's exclusion listed the path: the order of steps may then
-need another change, which would be a recorded deviation.
-
-VERIFY: the archive URL form for a commit (`/archive/<commit>.zip`) and the top-level folder name
-inside the zip.
+Expected: the zip's sha256 as in `versions.md`, and 354 technique folders. If Defender still
+quarantines files under `C:\AtomicRedTeam` (Windows Security -> Protection history), stop and report
+which technique folders were affected and whether step 3's exclusion listed the path: the order of
+steps may then need another change, which would be a recorded deviation.
 
 Load the module and set the atomics path (still in the NAT window):
 
 Runs on: victim (elevated PowerShell)
 ```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 Import-Module invoke-atomicredteam
 $PSDefaultParameterValues = @{ "Invoke-AtomicTest:PathToAtomicsFolder" = "C:\AtomicRedTeam\atomics" }
 Get-Command Invoke-AtomicTest | Format-Table Name, Version, Source
@@ -108,7 +107,8 @@ Runs on: victim (PowerShell)
 Get-NetRoute -DestinationPrefix "0.0.0.0/0" -ErrorAction SilentlyContinue
 ```
 
-Expected: no output.
+Expected: no output. If a stale route is printed, remove it as in runbook 03, step A5: the lab-mode
+script refuses to run while a default route exists.
 
 ## 6. Bring the lab-mode script into the victim
 
@@ -122,34 +122,33 @@ Protection is on.
 
 Runs on: victim (elevated PowerShell)
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\soclab\defender-lab-mode.ps1
+powershell -ExecutionPolicy Bypass -File C:\soclab\defender-lab-mode.ps1
 ```
 
 Expected: `DisableRealtimeMonitoring : True`, `ExclusionPath` contains `C:\AtomicRedTeam`,
-`RealTimeProtectionEnabled : False`, `IsTamperProtected : False`. Paste the
-`AMProductVersion` and `AMEngineVersion` values in chat for `versions.md`.
+`RealTimeProtectionEnabled : False`, `IsTamperProtected : False`. The `AMProductVersion` and
+`AMEngineVersion` values are in `versions.md`.
 
 ## 8. Snapshot `S20-atomic-ready`
 
 Shut the victim down and take `S20-atomic-ready` (powered off, runbook 02).
 
-## 9. Check that lab mode survives a revert
+## 9. After every revert: apply lab mode again
 
-Revert to `S20-atomic-ready`, boot, and check:
+Windows turns real-time protection back on at every boot, so the snapshot does not keep that part of
+lab mode (the exclusion and Tamper Protection stay as they were). Run the script again at the start
+of every run, then check:
 
-Runs on: victim (PowerShell)
+Runs on: victim (elevated PowerShell)
 ```powershell
+powershell -ExecutionPolicy Bypass -File C:\soclab\defender-lab-mode.ps1
 Get-MpComputerStatus | Format-List RealTimeProtectionEnabled, IsTamperProtected
 Get-MpPreference | Format-List DisableRealtimeMonitoring, ExclusionPath
 Get-Service -Name WazuhSvc, SplunkForwarder, "Elastic Agent", Sysmon64 | Format-Table Name, Status, StartType
 ```
 
-Expected: real-time protection still off, Tamper Protection off, the three agents stopped
-(Manual), Sysmon running. If Windows turned real-time protection back on after the boot, report
-it: the run checklist (runbook 11) then re-runs the lab-mode script at the start of every run.
-
-Paste in chat for `versions.md`: the atomics commit, the Invoke-AtomicRedTeam and powershell-yaml
-versions, and the snapshot date.
+Expected: real-time protection off, Tamper Protection off, the three agents stopped (Manual), Sysmon
+running. The run checklist (runbook 11, section 2) has the same step.
 
 ## Sources to check
 

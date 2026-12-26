@@ -58,7 +58,9 @@ whoami /groups | Select-String "Administrators"
 ### A4. Remove the original account (only after A3)
 
 Every event names the logged-on user, and profile paths name the account. With `labadmin` working
-and signed in, remove the original account and its profile, so no event can carry it:
+and signed in, remove the original account and its profile, so no event can carry it. Do the same
+for every old practice account from an earlier course: always sign in as `labadmin` first, then
+remove the account and its profile.
 
 1. Settings -> Accounts -> Family & other users (or `netplwiz`): remove the original account.
 2. System Properties -> Advanced -> User Profiles -> Settings: delete the original account's
@@ -85,7 +87,15 @@ Runs on: victim (PowerShell)
 Get-NetRoute -DestinationPrefix "0.0.0.0/0" -ErrorAction SilentlyContinue
 ```
 
-Expected: no output.
+Expected: no output. A stale default route can stay behind after NAT is disconnected. If the command
+still prints one, remove it and check again:
+
+Runs on: victim (elevated PowerShell)
+```powershell
+Remove-NetRoute -DestinationPrefix "0.0.0.0/0" -InterfaceAlias Ethernet0 -Confirm:$false
+```
+
+The same applies after every later NAT window (runbooks 04, 06 and 09).
 
 ### A6. Memory and processors (host, VM powered off)
 
@@ -149,49 +159,44 @@ of its lab user, and `~/xfer/` is deleted afterwards:
 - host -> victim: host `scp` to the SIEM VM, then victim `scp` from the SIEM VM;
 - victim -> host: victim `scp` to the SIEM VM, then host `scp` from the SIEM VM.
 
-Use any SIEM VM that is powered on and has its SSH server running: the Splunk VM
-(`hasker@10.10.56.30`), the Elastic VM (`hasker@10.10.56.40`), or the Wazuh VM with its own login
-user (`<wazuh-user>@10.10.56.20`). Below, `<siem-user>@<siem-ip>` stands for that account. If
-`ufw` is active on the SIEM VM, it must allow SSH from the host and the victim only. On the Splunk
-VM these two rules already exist (runbook 07, section 1, which is done before the first transfer;
-never add a wider rule there, amendment A15); on the Elastic VM add them:
-
-Runs on: Elastic VM
-```bash
-sudo ufw status
-sudo ufw allow from 10.10.56.1 to any port 22 proto tcp
-sudo ufw allow from 10.10.56.10 to any port 22 proto tcp
-```
+In this runbook the transfer goes through the Splunk VM (`hasker@10.10.56.30`). Runbooks 06, 09 and
+11 use the SIEM VM that is powered on at that moment and write its address into their commands:
+the Wazuh VM is `wazuh-user@10.10.56.20`, the Elastic VM is `hasker@10.10.56.40`. SSH is allowed
+from the host and the victim only: on the Splunk VM by the rules of runbook 07, section 1 (never add
+a wider rule there, amendment A15), on the Elastic VM by those of runbook 05, step 1f.
 
 The scripts for this runbook are [lab/victim/audit-policy.ps1](../../lab/victim/audit-policy.ps1)
 and [lab/victim/powershell-logging.ps1](../../lab/victim/powershell-logging.ps1). Step by step:
 
-Runs on: Splunk VM, Elastic VM, Wazuh VM
+Runs on: Splunk VM
 ```bash
 mkdir -p ~/xfer
 ls -ld ~/xfer
 ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 ```
 
+Keep the fingerprint in view before you connect from the victim: the login prompt times out after
+about 2 minutes.
+
 Runs on: host (PowerShell, in the repository folder)
 ```powershell
-scp lab/victim/audit-policy.ps1 lab/victim/powershell-logging.ps1 <siem-user>@<siem-ip>:xfer/
+scp lab/victim/audit-policy.ps1 lab/victim/powershell-logging.ps1 hasker@10.10.56.30:xfer/
 Get-FileHash -Algorithm SHA256 lab\victim\audit-policy.ps1, lab\victim\powershell-logging.ps1 | Format-Table Hash, Path
 ```
 
 Runs on: victim (PowerShell)
 ```powershell
 New-Item -ItemType Directory -Force C:\soclab | Out-Null
-scp "<siem-user>@<siem-ip>:xfer/*.ps1" C:\soclab\
+scp "hasker@10.10.56.30:xfer/*.ps1" C:\soclab\
 Get-FileHash -Algorithm SHA256 C:\soclab\audit-policy.ps1, C:\soclab\powershell-logging.ps1 | Format-Table Hash, Path
 ```
 
 The first `scp` from the victim asks whether to trust the SIEM VM's host key: compare the
 fingerprint it shows with the one printed on the SIEM VM above, and answer `yes` only if they are
-equal. The SHA-256 hash of each file must be equal on the host and on the victim. Then delete
-the transfer folder and check that it is gone:
+equal. The SHA-256 hash of each file must be equal on the host and on the victim. Only when both
+sides are equal, delete the transfer folder and check that it is gone:
 
-Runs on: Splunk VM, Elastic VM, Wazuh VM
+Runs on: Splunk VM
 ```bash
 rm -rf ~/xfer
 ls -ld ~/xfer
@@ -199,12 +204,16 @@ ls -ld ~/xfer
 
 Expected: `ls` reports that `~/xfer` does not exist. The same route in the other direction brings
 a file out of the victim (for example `showdetails.txt` in Phase 3): victim `scp` of the file to
-`<siem-user>@<siem-ip>:xfer/`, then host `scp` from `<siem-user>@<siem-ip>:xfer/<file>` into the
-`inbox/` folder, then `rm -rf ~/xfer`. Runbooks 06, 09 and 11 use this section and name only the
+the `xfer/` folder of the SIEM VM, then host `scp` from there into the `inbox/` folder, then, once
+the hashes are equal, `rm -rf ~/xfer`. Runbooks 06, 09 and 11 use this section and name only the
 files.
 
 VERIFY: `scp` accepts the quoted wildcard `xfer/*.ps1` in the victim's OpenSSH client (`ssh -V`
 prints its version); if it refuses, copy the files one by one.
+
+Checking a TCP port from the victim: `Test-NetConnection` can pick the wrong interface there. The
+check that worked is a direct connection with a 3 second limit (described by the owner; the loop is
+in runbook [07](07-splunk.md), section 7).
 
 ### B3. Audit policy
 
@@ -255,8 +264,8 @@ net accounts /lockoutthreshold:0
 net accounts
 ```
 
-Paste the full `net accounts` output in chat: it goes into `versions.md`, and the README
-Limitations section will state that account lockout is off on the victim.
+The reported output is in `versions.md` (lockout threshold: Never), and the README Limitations
+section will state that account lockout is off on the victim.
 
 ### B7. Next
 

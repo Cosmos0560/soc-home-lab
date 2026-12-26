@@ -8,21 +8,33 @@ The VM already exists (amendment A17): a VMware full clone of the Splunk VM with
 removed (`/opt` empty, no `splunk` user or group), hostname `elastic-siem` (kept, amendment A18),
 Ubuntu Server 24.04.5, 8 GB RAM, 4 vCPU, 80 GB disk with a root LV of about 77 GB, 4 GB swap, UTC
 with NTP synchronised, lab user `hasker`; the owner gave it a new machine-id, new SSH host keys and
-a new MAC address. Docker and Elastic are not installed. This runbook verifies the clone instead
-of creating a VM. Its pre-project snapshot `base-os-installed` stays as it is.
+a new MAC address. Docker and Elastic were not installed before this runbook. This runbook verifies
+the clone instead of creating a VM. Its pre-project snapshot `base-os-installed` stays as it is.
 
 Templates: [lab/elastic/docker-compose.yml](../../lab/elastic/docker-compose.yml) and
 [lab/elastic/.env.example](../../lab/elastic/.env.example).
+
+Use SSH from the host (`ssh hasker@10.10.56.40`) instead of the VM console as soon as step 1b is
+done: long lines can then be pasted instead of typed.
 
 ## 1. Verify the clone, network it, check disk and swap
 
 ### 1a. Verify the clone (amendment A17)
 
-A full clone starts as a copy of the Splunk VM, so the identifiers that must be unique are
-checked. Print the same values on both VMs and compare them by eye (paste nothing in chat except
+A full clone starts as a copy of the Splunk VM, so the identifiers that must be unique are checked.
+Print the same values on each of the two VMs and compare them by eye (paste nothing in chat except
 "equal" or "differ"):
 
-Runs on: Splunk VM, Elastic VM
+Runs on: Splunk VM
+```bash
+cut -c1-8 /etc/machine-id
+sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+sudo ssh-keygen -lf /etc/ssh/ssh_host_rsa_key.pub
+sudo ssh-keygen -lf /etc/ssh/ssh_host_ecdsa_key.pub
+ip -br link
+```
+
+Runs on: Elastic VM
 ```bash
 cut -c1-8 /etc/machine-id
 sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
@@ -99,16 +111,18 @@ Expected: `10.10.56.40/24` on the VMnet10 interface; `ip route` shows only `10.1
 is disconnected; replies only from Linux VMs that are powered on. From another powered-on Linux VM,
 `ping -c 1 10.10.56.40` now answers.
 
-The owner reports the VM already in UTC with NTP synchronised; confirm it, and enable "Synchronize
-guest time with host" for this VM (VM -> Settings -> Options -> VMware Tools):
+Time comes from one source only: enable "Synchronize guest time with host" for this VM (VM ->
+Settings -> Options -> VMware Tools) and turn NTP off (described by the owner):
 
 Runs on: Elastic VM
 ```bash
+sudo timedatectl set-ntp false
 timedatectl
 systemctl status open-vm-tools --no-pager
 ```
 
-Expected: `Time zone: Etc/UTC` (or `UTC`). If it is not, `sudo timedatectl set-timezone UTC`.
+Expected: `Time zone: Etc/UTC` (or `UTC`) and `NTP service: inactive`. If the zone is different,
+`sudo timedatectl set-timezone UTC`.
 
 ### 1c. Disk: the whole volume group in the root volume (amendment A17)
 
@@ -180,24 +194,29 @@ Ubuntu Server documentation on release upgrades.
 ### 1f. SSH from the host and the victim
 
 The host copies templates in and exports out with `scp` as `hasker`, and the victim later fetches
-files from this VM (runbook 03, section B2). Check the SSH server, and if `ufw` is active allow
-SSH from the host and the victim only:
+files from this VM (runbook 03, section B2). Check the SSH server, then enable `ufw` with SSH from
+the host and the victim only:
 
 Runs on: Elastic VM
 ```bash
 systemctl is-active ssh
-sudo ufw status
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
 sudo ufw allow from 10.10.56.1 to any port 22 proto tcp
 sudo ufw allow from 10.10.56.10 to any port 22 proto tcp
+sudo ufw enable
+sudo ufw status numbered
 ```
+
+Expected: `Status: active` and exactly these two rules.
 
 `ufw` does not protect the Elastic ports: Docker's published ports bypass it, which is why the
 compose template binds them to 10.10.56.40 only (PLAN.md D14).
 
 ## 2. Docker Engine from Docker's apt repository (NAT window)
 
-VERIFY: compare every command in this step with Docker's "Install Docker Engine on Ubuntu" page
-(apt repository method) on the day you install.
+These commands follow Docker's "Install Docker Engine on Ubuntu" page (apt repository method). The
+versions they installed are in `versions.md`.
 
 Runs on: Elastic VM
 ```bash
@@ -244,14 +263,15 @@ mkdir -p ~/elastic && cd ~/elastic
 mv ~/docker-compose.yml ~/.env.example .
 cp .env.example .env
 chmod 600 .env
-openssl rand -base64 24
-openssl rand -base64 24
+openssl rand -hex 16
+openssl rand -hex 16
 openssl rand -hex 32
 ```
 
 Edit `.env` with `nano .env`: put the first random value in `ELASTIC_PASSWORD`, the second in
-`KIBANA_PASSWORD`, the hex value in `ENCRYPTION_KEY`, and the newest 9.x GA version from
-https://www.elastic.co/downloads/elasticsearch in `STACK_VERSION`. Keep `LAB_IP=10.10.56.40`.
+`KIBANA_PASSWORD`, the third (longer) one in `ENCRYPTION_KEY`, and `9.5.6` in `STACK_VERSION` (the
+version this lab runs, `versions.md`). The passwords are hexadecimal on purpose: they contain no
+character that `.env` or the shell would interpret. Keep `LAB_IP=10.10.56.40`.
 Store the two passwords and the key in your password manager. Then check that no `CHANGE_ME` is
 left and that the file is private:
 
@@ -271,7 +291,8 @@ sudo docker compose up -d
 sudo docker compose ps
 ```
 
-The `setup` container creates the CA and certificates, waits for Elasticsearch and sets the
+The first start pulls the images, which took about 15 minutes (NAT window). The `setup` container
+creates the CA and certificates, waits for Elasticsearch and sets the
 `kibana_system` password, then exits. After a few minutes `es01` and `kibana` show `healthy`.
 If one does not, read its log and report the last lines (remove any value from `.env` first):
 
@@ -279,6 +300,17 @@ Runs on: Elastic VM (in ~/elastic)
 ```bash
 sudo docker compose logs --tail 50 es01
 ```
+
+To recreate one service after a change in the compose file or in `.env`, name it and leave its
+dependencies alone. Without `--no-deps` the chain kibana -> es01 -> setup starts again:
+
+Runs on: Elastic VM (in ~/elastic)
+```bash
+sudo docker compose up -d --no-deps kibana
+```
+
+Never run `docker compose down -v`: `-v` deletes the volumes with the certificates and all data.
+`es01` and `kibana` have `restart: unless-stopped`, so they come back after a reboot of the VM.
 
 Check the bindings: both ports must listen on 10.10.56.40 only, never on `0.0.0.0`:
 
@@ -292,12 +324,13 @@ Check memory locking and the heap (enter the `elastic` password when curl asks):
 Runs on: Elastic VM (in ~/elastic)
 ```bash
 sudo docker compose cp es01:/usr/share/elasticsearch/config/certs/ca/ca.crt ./lab-ca.crt
-curl --cacert lab-ca.crt -u elastic "https://10.10.56.40:9200/_nodes?filter_path=**.mlockall,**.heap_max_in_bytes&pretty"
+curl --cacert lab-ca.crt -u elastic -w '\nHTTP %{http_code}\n' "https://10.10.56.40:9200/_nodes?filter_path=**.mlockall,**.heap_max_in_bytes&pretty"
 free -h
 sudo docker stats --no-stream
 ```
 
-Expected: `"mlockall" : true`, a heap of about 2 GB, and the two containers within 4 GB and 2 GB.
+Expected: `HTTP 200` (a wrong `elastic` password gives `HTTP 401`), `"mlockall" : true`, a heap of
+about 2 GB, and the two containers within 4 GB and 2 GB.
 
 ## 7. Record versions and image digests
 
@@ -326,8 +359,8 @@ scp hasker@10.10.56.40:elastic/lab-ca.crt .
 
 Open `https://10.10.56.40:5601` in the host browser. The browser warns because it does not know
 the lab CA. Open the certificate viewer, check that the issuing CA's SHA-256 fingerprint equals
-the one printed above, then continue. Importing the lab CA into the host's trust store is
-optional and your decision; Claude does not change host settings. Log in as `elastic`.
+the one printed above, then continue. The lab CA is not imported into the host's trust store. Log in
+as `elastic`.
 
 ## 9. Kibana in UTC (amendment A10)
 
@@ -337,6 +370,9 @@ Kibana -> Stack Management -> Advanced Settings -> "Timezone for date formatting
 VERIFY: the setting's label and place match the Kibana advanced settings page for your
 STACK_VERSION.
 
+Then turn usage collection off: Advanced Settings -> Global Settings -> usage collection -> off ->
+Save.
+
 ## 10. Integration assets and prebuilt rules (NAT window)
 
 Kibana fetches these from Elastic's package registry, so do this while NAT is connected
@@ -345,10 +381,11 @@ Kibana fetches these from Elastic's package registry, so do this while NAT is co
 1. Kibana -> Integrations -> search "Windows" -> Windows -> Settings -> Install Windows assets.
 2. Same for "System".
 3. Security -> Rules -> Detection rules -> "Add Elastic rules" -> install all prebuilt rules
-   (they are installed disabled; Phase 3 decides which built-in rules to enable).
+   (Phase 3 decides which built-in rules to enable).
+4. Filter the rule list by "Enabled rules" and disable what it shows: two prebuilt rules were
+   enabled by default.
 
-VERIFY: menu names against the Elastic Security and Fleet/Integrations documentation for your
-STACK_VERSION.
+The installed versions are in `versions.md`.
 
 Disconnect NAT afterwards, and check that there is no default route (`ip route`).
 
@@ -375,8 +412,7 @@ POST /_security/api_key
 }
 ```
 
-VERIFY: the privileges match Elastic's "Grant standalone Elastic Agents access to
-Elasticsearch" page for your STACK_VERSION.
+The agent's events arrived in the Phase 2 field check with a key made in this step.
 
 The response contains `id` and `api_key`. The agent needs them joined as `id:api_key`. Put that
 value straight into your password manager; do not screenshot the response and do not paste it in
@@ -386,7 +422,9 @@ chat. Runbook 06 places it in the agent's configuration on the victim.
 
 When the victim's Elastic Agent ingests events (runbook 06), shut the Elastic VM down
 (`sudo docker compose stop`, then `sudo poweroff`) and take `SIEM-ready` (runbook
-[02](02-snapshots.md)). Phase 3 retakes it after the project's rules are installed.
+[02](02-snapshots.md)). Phase 3 retakes it after the project's rules are installed. Containers that
+were stopped by hand stay stopped at the next boot (`unless-stopped`): start them with `sudo docker
+compose up -d` in `~/elastic`.
 
 ## Sources to check
 

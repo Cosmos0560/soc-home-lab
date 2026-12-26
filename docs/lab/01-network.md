@@ -39,7 +39,15 @@ indentation).
 As the owner found the lab: all VMs on VMware NAT only (192.168.35.0/24, DHCP), no VMnet10. These
 commands read the values that decided the recipes below:
 
-Runs on: Wazuh VM, Kali
+Runs on: Wazuh VM
+```bash
+hostname
+whoami
+cat /etc/os-release
+systemctl is-active NetworkManager systemd-networkd
+```
+
+Runs on: Kali
 ```bash
 hostname
 whoami
@@ -110,8 +118,8 @@ host.
 Look at the VMware display name of all five VMs (the library list and each VM's tab). None may
 contain an earlier course name (amendment A18). If one does, change it: right-click the VM in the
 library -> Settings -> Options -> General -> Virtual machine name; write the old display name
-into `.local/denylist.txt` on the host (never in the repository or in chat). Then say in chat
-"display names confirmed" (still open after sitting 1). The host names inside the VMs:
+into `.local/denylist.txt` on the host (never in the repository or in chat). Confirmed by the
+owner on 2026-12-26: no display name contains one. The host names inside the VMs:
 `splunk-server` and `elastic-siem` are kept, the Wazuh VM is `wazuh-server` as shipped, Kali was
 renamed to `kali` in sitting 1 (runbook 10), and the victim is renamed in runbook 03.
 
@@ -188,9 +196,15 @@ interface names read with `ip -br link`.
 
 The NAT interface is `optional: true` (amendment A21) so that a disconnected NAT NIC does not
 delay the boot: without it, `systemd-networkd-wait-online` waits for an address that never comes.
-This boot check was not reported from sitting 1; do it at the next reboot with NAT disconnected:
+To measure the boot, with NAT disconnected:
 
-Runs on: Splunk VM, Elastic VM
+Runs on: Splunk VM
+```bash
+systemd-analyze blame | head -n 5
+networkctl status --no-pager
+```
+
+Runs on: Elastic VM
 ```bash
 systemd-analyze blame | head -n 5
 networkctl status --no-pager
@@ -200,8 +214,8 @@ Expected: no `systemd-networkd-wait-online.service` line of a minute or more at 
 interface is listed without an address. In an update window (NAT connected) it gets a DHCP
 address in 192.168.35.0/24 and `ip route` shows a default route through it.
 
-VERIFY: the `optional: true` key and its effect on `systemd-networkd-wait-online` against the
-netplan reference for the netplan version of Ubuntu 24.04, until the boot check above is reported.
+Reported on 2026-12-26: the Splunk and Elastic VMs booted with NAT disconnected and were reachable
+over SSH on VMnet10. The boot time was not measured.
 
 ### Kali (NetworkManager)
 
@@ -272,16 +286,35 @@ ping 10.10.56.30
 Expected, and seen in sitting 1: the first ping fails with "General failure" (there is no route,
 so no packet leaves the VM); the second is answered.
 
-The same check on the Linux VMs, with their NAT adapter disconnected (not reported from sitting
-1; run it before the first attack run with that VM):
+The same check on each of the four Linux VMs, with its NAT adapter disconnected:
 
-Runs on: Wazuh VM, Splunk VM, Elastic VM, Kali
+Runs on: Wazuh VM
+```bash
+ip route
+ip route get 1.1.1.1
+```
+
+Runs on: Splunk VM
+```bash
+ip route
+ip route get 1.1.1.1
+```
+
+Runs on: Elastic VM
+```bash
+ip route
+ip route get 1.1.1.1
+```
+
+Runs on: Kali
 ```bash
 ip route
 ip route get 1.1.1.1
 ```
 
 Expected: `ip route` shows only `10.10.56.0/24`; `ip route get` says `Network is unreachable`.
+Reported on 2026-12-26: `ip route` showed no default route on Splunk, Wazuh and Kali, and
+`ping 1.1.1.1` gave "Network is unreachable" on Elastic, Splunk and Wazuh.
 
 ### Ping matrix inside the lab
 
@@ -303,15 +336,16 @@ ping -c 3 10.10.56.20
 ping -c 3 10.10.56.30
 ```
 
-| From | To | Expected | Sitting 1 (2026-11-14) |
+| From | To | Expected | Reported |
 |---|---|---|---|
 | host | 10.10.56.20 (Wazuh) | reply, TTL 127 (see the TTL note) | reply |
 | host | 10.10.56.30 (Splunk) | reply | reply |
 | Kali | 10.10.56.20, 10.10.56.30 | reply | reply |
 | victim | 10.10.56.30 (Splunk) | reply | reply |
 | victim | 10.10.56.1 (host) | no reply (section 2) | timed out |
-| any | 10.10.56.10 (victim) | no reply: the victim's firewall blocks inbound ping (A1 opens only TCP 445 from Kali) | not tested yet |
-| any | 10.10.56.40 (Elastic) | no reply before runbook 05, step 1b; the rows for .40 are run there (amendment A24) | not tested (sitting 4) |
+| any | 10.10.56.10 (victim) | no reply: the victim's firewall blocks inbound ping (A1 opens only TCP 445 from Kali) | ping not reported; TCP 445 below |
+| host | 10.10.56.40 (Elastic, after runbook 05, step 1b) | reply | reply, TTL 64 |
+| 10.10.56.40 (Elastic) | 10.10.56.30 (Splunk) | reply | reply |
 | any | a VM that is powered off | no reply | - |
 
 Report any other result. "No reply" from the victim is expected and is not fixed with another
@@ -328,7 +362,8 @@ Runs on: Kali
 timeout 3 bash -c '</dev/tcp/10.10.56.10/445' && echo "445 open" || echo "445 closed or filtered"
 ```
 
-Expected: `445 open`. Without this rule the victim's firewall blocks inbound SMB on VMnet10, and
+Expected, and reported: `445 open`; from the Splunk VM the same connection timed out, so only Kali
+reaches the port. Without this rule the victim's firewall blocks inbound SMB on VMnet10, and
 the brute-force run would produce no 4625 events at all.
 
 ## Sources to check

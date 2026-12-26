@@ -14,10 +14,11 @@ Snapshot -> Take Snapshot / Snapshot Manager).
 | Kali | `K10-ready` | host name and account `kali`, netexec, the word list without the lab password | runbook 10 |
 | Wazuh, Splunk, Elastic | `SIEM-ready` | ingestion from the victim works (Phase 2); retaken in Phase 3 after the project's rules are installed | runbooks 05, 07, 08 |
 
-Write each snapshot's date in [versions.md](versions.md) (paste it in chat).
+Write each snapshot's date in [versions.md](versions.md) (paste it in chat). In VMware the SIEM
+snapshots are named `siem-ready`, in lower case; the runbooks write `SIEM-ready` for them.
 
-Pre-project baselines (amendment A13): `before-soc-home-lab` exists on Kali, the victim, the Wazuh
-VM and the Splunk VM; `splunk-free-ready` on the Splunk VM; `base-os-installed` on the Elastic
+Pre-project baselines (amendment A13): `before-soc-home-lab` exists on Kali, the victim and the
+Wazuh VM (it no longer exists on the Splunk VM); `splunk-free-ready` on the Splunk VM; `base-os-installed` on the Elastic
 VM. They are recorded in `versions.md` as baselines. They are not part of the scheme
 above, and no runbook reverts to them or builds on them.
 
@@ -27,7 +28,8 @@ above, and no runbook reverts to them or builds on them.
    boots the VM, so VMware Tools sets the clock from the host at boot. A snapshot with memory
    restores the clock of the moment it was taken, and the first minutes after a revert would
    carry wrong timestamps (PLAN.md D26).
-2. Every run starts by reverting the victim to `S20-atomic-ready`.
+2. Every run starts by reverting the victim to `S20-atomic-ready`. Real-time protection comes back
+   at every boot, so lab mode is applied again after the revert (runbook 11, section 2).
 3. Never take a snapshot of the victim after an attack has run in it.
 4. Export before revert: a SIEM VM is reverted only after the run's events, alerts and
    screenshots are on the host in `inbox/`. Reverting first destroys the evidence.

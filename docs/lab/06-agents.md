@@ -13,54 +13,76 @@ and test its agent.
 
 Downloads happen inside the victim during a NAT window (connect the NAT adapter, download,
 disconnect). Configuration files and the lab CA reach the victim through the SIEM-VM route of
-runbook [03](03-victim-baseline.md), section B2 (amendment A23): host `scp` to the `~/xfer/`
-folder of the SIEM VM that is powered on, victim `scp` from it into `C:\soclab\`, SHA-256 hashes
-compared, then `rm -rf ~/xfer`. No file goes the other way in this runbook. Below, `<siem-user>@<siem-ip>` is the account on that SIEM VM as in runbook 03.
+runbook [03](03-victim-baseline.md), section B2 (amendment A23): host `scp` to the `~/xfer/` folder
+of the SIEM VM that is powered on, victim `scp` from it into `C:\soclab\`, SHA-256 hashes compared,
+then, only when they are equal, `rm -rf ~/xfer`. No file goes the other way in this runbook. Create
+`~/xfer` on the SIEM VM first (`mkdir -p ~/xfer`), and have its SSH fingerprint ready.
+
+Script block logging is on (runbook 03, B4), so everything typed into PowerShell on the victim is
+recorded in event 4104 and shipped to a SIEM. Never type or paste a password or key there: secrets
+go into files through an editor.
 
 ## 1. Wazuh agent
 
 Templates: [lab/wazuh/agent-localfile.xml](../../lab/wazuh/agent-localfile.xml).
 
-The agent version equals the manager version in `versions.md` (D15). Download the MSI for that
-version from the Wazuh "Deploying Wazuh agents on Windows endpoints" page and install it pointed
-at the manager:
+First check for an older Wazuh agent. The owner found one from an earlier course:
+
+Runs on: victim (elevated PowerShell)
+```powershell
+Get-Service -Name WazuhSvc, OssecSvc -ErrorAction SilentlyContinue | Format-Table Name, Status
+Get-Package -Name "*wazuh*" -ErrorAction SilentlyContinue | Format-Table Name, Version
+```
+
+Expected: no output. If an agent is listed, stop its service, uninstall it (Settings -> Apps),
+delete what is left in `C:\Program Files (x86)\ossec-agent`, and run the check again.
+
+The agent version equals the manager version in `versions.md` (D15). Download the MSI for 4.14.7
+from the Wazuh "Deploying Wazuh agents on Windows endpoints" page and install it pointed at the
+manager:
 
 Runs on: victim (elevated PowerShell, in the folder with the MSI)
 ```powershell
-msiexec.exe /i wazuh-agent-<version>-1.msi /q WAZUH_MANAGER="10.10.56.20" WAZUH_AGENT_NAME="win10-victim"
+msiexec.exe /i wazuh-agent-4.14.7-1.msi /q WAZUH_MANAGER="10.10.56.20" WAZUH_AGENT_NAME="win10-victim"
 ```
 
-VERIFY: the MSI file name and the `WAZUH_MANAGER` and `WAZUH_AGENT_NAME` properties against the
-Wazuh Windows agent installation page for the manager's version. If the manager requires an
-enrollment password (runbook 08), the same page gives the extra property; type the password only
-into that command and never into a file in the repository.
+If the manager requires an enrollment password (runbook 08), the Wazuh Windows agent page gives the
+extra property. The command line is recorded in events 1 and 4104, so change that password on the
+manager afterwards.
 
 Bring the template into the victim (runbook 03, section B2; only the file name changes):
 
 Runs on: host (PowerShell, in the repository folder)
 ```powershell
-scp lab/wazuh/agent-localfile.xml <siem-user>@<siem-ip>:xfer/
+scp lab/wazuh/agent-localfile.xml wazuh-user@10.10.56.20:xfer/
 Get-FileHash -Algorithm SHA256 lab\wazuh\agent-localfile.xml | Format-Table Hash
 ```
 
 Runs on: victim (PowerShell)
 ```powershell
-scp "<siem-user>@<siem-ip>:xfer/agent-localfile.xml" C:\soclab\
+scp "wazuh-user@10.10.56.20:xfer/agent-localfile.xml" C:\soclab\
 Get-FileHash -Algorithm SHA256 C:\soclab\agent-localfile.xml | Format-Table Hash
 ```
 
-(Create `~/xfer` on the SIEM VM first and delete it afterwards, as in runbook 03.) Open
-`C:\soclab\agent-localfile.xml` in Notepad next to `C:\Program Files (x86)\ossec-agent\ossec.conf`
-(opened as administrator). Inside
-`<ossec_config>`, remove the existing `<localfile>` blocks whose `<log_format>` is
-`eventchannel` (Application, Security, System), and paste the five `<localfile>` blocks from the
-template in their place (the blocks only, not the comment or the outer `<ossec_config>` lines).
-Keep the `<server>` section with address `10.10.56.20`.
+Back up the agent's configuration before changing it:
+
+Runs on: victim (elevated PowerShell)
+```powershell
+Copy-Item "C:\Program Files (x86)\ossec-agent\ossec.conf" "C:\Program Files (x86)\ossec-agent\ossec.conf.before-soclab"
+```
+
+Then change `ossec.conf` as follows. The owner did it with a PowerShell script of their own, which
+was not reported; editing the file in Notepad as administrator gives the same result. Inside
+`<ossec_config>`, remove the existing `<localfile>` blocks whose `<log_format>` is `eventchannel`
+(Application, Security, System), and paste the five `<localfile>` blocks from the template in their
+place (the blocks only, not the comment or the outer `<ossec_config>` lines). Keep the `<server>`
+section with address `10.10.56.20`.
 
 Runs on: victim (elevated PowerShell)
 ```powershell
 Restart-Service -Name WazuhSvc
 Get-Service -Name WazuhSvc | Format-Table Name, Status, StartType
+Select-String -Path "C:\Program Files (x86)\ossec-agent\ossec.conf" -Pattern "<location>"
 Get-Content "C:\Program Files (x86)\ossec-agent\ossec.log" -Tail 20
 ```
 
@@ -88,19 +110,15 @@ Templates: [lab/splunk/inputs.conf](../../lab/splunk/inputs.conf) and
 
 Choose the forwarder version first (amendment A16). The newest forwarder is not automatically the
 right one: the victim is Windows 10, and the forwarder must be supported with the Splunk
-Enterprise version that runbook 07 installed. Pick the newest Universal Forwarder version that
-passes both checks:
+Enterprise version that runbook 07 installed. Pick a Universal Forwarder version that passes
+both checks:
 
-VERIFY: that the system requirements of the Universal Forwarder version you pick list Windows 10
-(x64) as a supported operating system, against the Universal Forwarder "System requirements"
-page for that version.
+- its system requirements list Windows 10 (x64);
+- it is supported with the installed indexer version, by Splunk's forwarder-to-indexer compatibility
+  table.
 
-VERIFY: that this forwarder version is supported with the installed indexer version (the Splunk
-Enterprise version in `versions.md`), against Splunk's forwarder-to-indexer compatibility table.
-
-Paste in chat the chosen forwarder version and one line of reason (for example "newest version
-that lists Windows 10; compatible with indexer x.y"); both go into `versions.md`. If no version
-passes both checks, stop and report it.
+This lab uses 10.6.2.5: its requirements list Windows 10 x64 and it equals the indexer version,
+although the download page offered 10.9.0.3 (`versions.md`).
 
 Download that Universal Forwarder MSI for Windows x64 from splunk.com (your Splunk account; on
 the host, then into the victim during the NAT window, or directly in the victim's browser). Run
@@ -112,14 +130,24 @@ the installer interactively:
 - create the forwarder's own admin credentials when asked (password manager);
 - leave the deployment server empty; enter `10.10.56.30` port `9997` as the receiving indexer.
 
-VERIFY: installer pages and the Local System option against the Universal Forwarder Windows
-installation page for your forwarder version.
+VERIFY: the Local System option against the Universal Forwarder Windows installation page for your
+forwarder version.
+
+In the owner's install the credentials entered in the installer were not kept. Reset them with a
+seed file (described by the owner): stop the `SplunkForwarder` service, delete `C:\Program
+Files\SplunkUniversalForwarder\etc\passwd`, create `C:\Program
+Files\SplunkUniversalForwarder\etc\system\local\user-seed.conf` in Notepad (as administrator) with
+the three lines of runbook 07, section 3, step 4, and start the service again.
+
+The installer also writes `etc\system\local\outputs.conf` with a group named `default-autolb-group`.
+That file overrides the group of the lab app below. It is harmless here, because both point to
+`10.10.56.30:9997`.
 
 Bring the two templates into the victim (runbook 03, section B2):
 
 Runs on: host (PowerShell, in the repository folder)
 ```powershell
-scp lab/splunk/inputs.conf lab/splunk/outputs.conf.example <siem-user>@<siem-ip>:xfer/
+scp lab/splunk/inputs.conf lab/splunk/outputs.conf.example hasker@10.10.56.30:xfer/
 Get-FileHash -Algorithm SHA256 lab\splunk\inputs.conf, lab\splunk\outputs.conf.example | Format-Table Hash, Path
 ```
 
@@ -129,7 +157,7 @@ user, so fetch to `C:\soclab` first and then copy:
 
 Runs on: victim (elevated PowerShell)
 ```powershell
-scp "<siem-user>@<siem-ip>:xfer/inputs.conf" "<siem-user>@<siem-ip>:xfer/outputs.conf.example" C:\soclab\
+scp "hasker@10.10.56.30:xfer/inputs.conf" "hasker@10.10.56.30:xfer/outputs.conf.example" C:\soclab\
 Get-FileHash -Algorithm SHA256 C:\soclab\inputs.conf, C:\soclab\outputs.conf.example | Format-Table Hash, Path
 $app = "C:\Program Files\SplunkUniversalForwarder\etc\apps\soclab_inputs\local"
 New-Item -ItemType Directory -Force $app | Out-Null
@@ -137,7 +165,7 @@ Copy-Item C:\soclab\inputs.conf "$app\inputs.conf"
 Copy-Item C:\soclab\outputs.conf.example "$app\outputs.conf"
 ```
 
-Delete `~/xfer` on the SIEM VM when both files are copied.
+Delete `~/xfer` on the Splunk VM when both hashes are equal on the two sides.
 
 Then restart and check:
 
@@ -161,8 +189,9 @@ Runs on: Splunk VM (Splunk Web search in the host browser)
 index=soclab host=win10-victim | stats count by source
 ```
 
-Expected: a row per channel that has had events (Security, System, Sysmon and PowerShell at
-least). Then:
+Expected: a row per channel that has had events (Security, System, Sysmon and PowerShell at least).
+The forwarder also reads the log history that already exists on the victim, so the index holds
+events from before the lab: every search and export must use the run window. Then:
 
 Runs on: victim (elevated PowerShell)
 ```powershell
@@ -174,11 +203,11 @@ Stop-Service -Name SplunkForwarder
 
 Template: [lab/elastic/elastic-agent.yml.example](../../lab/elastic/elastic-agent.yml.example).
 
-Download the Elastic Agent Windows zip for exactly the `STACK_VERSION` of the Elastic VM from
+Download the Elastic Agent Windows zip 9.5.6, exactly the `STACK_VERSION` of the Elastic VM, from
 https://www.elastic.co/downloads/elastic-agent and extract it to `C:\soclab\`.
 
-Put the lab CA and the template on the victim (runbook 03, section B2; the Elastic VM is the SIEM
-VM here, so `<siem-user>@<siem-ip>` is `hasker@10.10.56.40`). The CA is a public certificate; copy
+Put the lab CA and the template on the victim (runbook 03, section B2; through the Elastic
+VM). The CA is a public certificate; copy
 it into the transfer folder on the VM, and bring the template from the host:
 
 Runs on: Elastic VM
@@ -200,12 +229,12 @@ scp "hasker@10.10.56.40:xfer/lab-ca.crt" "hasker@10.10.56.40:xfer/elastic-agent.
 Get-FileHash -Algorithm SHA256 C:\soclab\lab-ca.crt, C:\soclab\elastic-agent.yml.example | Format-Table Hash, Path
 ```
 
-The hash of `lab-ca.crt` must equal the `sha256sum` printed on the VM, and the template's must
-equal the host's. Then delete `~/xfer` on the Elastic VM. Copy `C:\soclab\elastic-agent.yml.example`
-over `elastic-agent.yml` in the extracted folder (replace the file that ships there) and open it
-in Notepad. Replace `CHANGE_ME` with the `id:api_key` value from runbook 05, step 11, typed or
-pasted from your password manager. Never copy the filled file out of the victim and never
-screenshot it.
+The hash of `lab-ca.crt` must equal the `sha256sum` printed on the VM, and the template's must equal
+the host's. Only then delete `~/xfer` on the Elastic VM. Copy `C:\soclab\elastic-agent.yml.example`
+over `elastic-agent.yml` in the extracted folder (replace the file that ships there) and open it in
+Notepad. Replace `CHANGE_ME` with the `id:api_key` value from runbook 05, step 11, in the file
+itself, never in a PowerShell window (event 4104 would record it). Never copy the filled file out of
+the victim and never screenshot it.
 
 Runs on: victim (elevated PowerShell, in the extracted Elastic Agent folder)
 ```powershell
@@ -214,9 +243,8 @@ Get-Service -Name "Elastic Agent" | Format-Table Name, Status, StartType
 & "C:\Program Files\Elastic\Agent\elastic-agent.exe" status
 ```
 
-VERIFY: the `install` command for a standalone agent (it must not ask to enroll into Fleet), the
-installed path and the service name against "Install standalone Elastic Agents" for your
-STACK_VERSION. If the installer insists on Fleet, stop and report the prompt.
+The installer asks whether to enroll the agent into Fleet: answer `n`. The agent is then installed
+standalone and uses the `elastic-agent.yml` prepared above.
 
 Check in Kibana -> Discover (data view `logs-*`, last 15 minutes) that documents with
 `host.name: win10-victim` arrive with `data_stream.dataset` values `system.security`,
@@ -259,8 +287,6 @@ Runs on: victim (PowerShell)
 & "C:\Program Files\SplunkUniversalForwarder\bin\splunk.exe" version
 & "C:\Program Files\Elastic\Agent\elastic-agent.exe" version
 ```
-
-VERIFY: the executable paths against each vendor's Windows installation page.
 
 ## Sources to check
 

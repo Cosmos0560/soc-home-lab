@@ -12,6 +12,8 @@ Two rules hold for every run:
   Phase 3) go through the SIEM VM's `~/xfer/` folder as in runbook
   [03](03-victim-baseline.md), section B2, and that folder is deleted afterwards.
 - Export before revert: a SIEM VM is reverted only after its evidence is in `inbox/`.
+- The actions of a run are typed on the victim (T1110.001: on Kali), never on the host. Look at the
+  host name in the prompt before the first one.
 
 ## 1. Before each SIEM batch: time (amendment A10, D26)
 
@@ -32,7 +34,22 @@ Runs on: victim (PowerShell)
 [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
 ```
 
-Runs on: Wazuh VM, Splunk VM, Elastic VM, Kali
+Runs on: Wazuh VM
+```bash
+date -u +%Y-%m-%dT%H:%M:%SZ
+```
+
+Runs on: Splunk VM
+```bash
+date -u +%Y-%m-%dT%H:%M:%SZ
+```
+
+Runs on: Elastic VM
+```bash
+date -u +%Y-%m-%dT%H:%M:%SZ
+```
+
+Runs on: Kali
 ```bash
 date -u +%Y-%m-%dT%H:%M:%SZ
 ```
@@ -43,15 +60,27 @@ Tick `checklist.ui_timezone_utc` and `checklist.time_synced` in `run.yaml` only 
 
 1. SIEM VM powered on (revert it to `SIEM-ready` only if an earlier batch left data you do not
    want).
-2. Revert the victim to `S20-atomic-ready` and power it on.
+2. Revert the victim to `S20-atomic-ready` and power it on, before each SIEM and each technique.
 3. NAT disconnected on the victim (and on Kali): `Get-NetRoute -DestinationPrefix "0.0.0.0/0"`
    prints nothing.
-4. Defender lab mode still on (`Get-MpComputerStatus` shows `RealTimeProtectionEnabled : False`),
-   except for the Defender-on run. If it is back on, re-run `C:\soclab\defender-lab-mode.ps1`.
-5. Start only this SIEM's agent and check it (runbook 06, section 4); confirm in the SIEM that
-   the victim is connected (Wazuh: agent active; Splunk: recent events in `index=soclab`;
-   Elastic: recent documents with `host.name: win10-victim`).
-6. Note the UTC start, run the procedure, note the UTC end (section 3).
+4. Defender lab mode: real-time protection comes back at every boot, so run the script at the start
+   of every run and confirm that `RealTimeProtectionEnabled` is `False` (not for the Defender-on
+   run):
+
+Runs on: victim (elevated PowerShell)
+```powershell
+powershell -ExecutionPolicy Bypass -File C:\soclab\defender-lab-mode.ps1
+Get-MpComputerStatus | Format-List RealTimeProtectionEnabled, IsTamperProtected
+```
+
+5. Confirm that all three agents are `Stopped`, then start only this SIEM's agent and check it
+   (runbook 06, section 4); confirm in the SIEM that the victim is connected (Wazuh: agent active;
+   Splunk: recent events in `index=soclab`; Elastic: recent documents with `host.name:
+   win10-victim`).
+6. Wait about 5 minutes after the boot, until the start-up activity is over. Note the UTC time
+   before the first action, run the procedure, note the UTC end (section 3). Keep the window at
+   about 2 minutes: in the field check a 15-minute Splunk window held 509 events, over the limit of
+   100.
 7. Wait for ingestion (usually 1-3 minutes), then check the project's rule in the SIEM.
 8. Export events and alerts (section 4), take screenshots (section 5).
 9. Write `run.yaml` on the host (section 7).
@@ -59,6 +88,8 @@ Tick `checklist.ui_timezone_utc` and `checklist.time_synced` in `run.yaml` only 
 
 ## 3. UTC start and end times
 
+- Before `Import-Module` in a new PowerShell window: `Set-ExecutionPolicy -Scope Process
+  -ExecutionPolicy Bypass -Force` (runbook 09, section 4).
 - Atomic runs: the procedure runs `Invoke-AtomicTest` with `-ExecutionLogPath
   C:\soclab\runs\<run-id>.csv`. After the run, display the log on the victim's screen and copy
   the UTC times by hand into `run.yaml` (`time_source: atomic-execution-log`):
@@ -92,17 +123,15 @@ In Splunk Web (user time zone UTC), search with the run window and only `index=s
 
 Runs on: Splunk VM (Splunk Web search in the host browser)
 ```text
-index=soclab host=win10-victim earliest="11/11/2026:12:00:00" latest="11/11/2026:12:15:00"
+index=soclab host=win10-victim earliest="11/11/2026:12:00:00" latest="11/11/2026:12:02:00"
 ```
 
-For a technique run, add the project's search from `conversions/splunk/<rule>.spl` (Phase 3).
-Then Export (the export button under the search bar) -> Format: JSON -> file name `events.json`
--> Export, and save it into `inbox/<technique-key>/splunk/`. Splunk runs with the Free licence
-for the whole project (amendment A14), which has no alerts: `alerts.json` is the result of the
-project's committed search, run ad hoc or as a saved search, for the same window (PLAN.md D5).
-
-VERIFY: the `earliest`/`latest` time format and the export dialog against the Splunk Search
-Reference and "Export search results" for your Splunk version.
+For a technique run, add the project's search from `conversions/splunk/<rule>.spl` (Phase 3). Set
+the search mode to Verbose, so every field is exported. Then use the download icon of the results
+(not the browser's print to PDF) -> Format: JSON -> file name `events.json`, and save it into
+`inbox/<technique-key>/splunk/`. Splunk runs with the Free licence for the whole project (amendment
+A14), which has no alerts: `alerts.json` is the result of the project's committed search, run ad hoc
+or as a saved search, for the same window (PLAN.md D5).
 
 ### Elastic
 
@@ -115,11 +144,14 @@ contains a single quote cannot be typed this way: stop and report it.
 
 Runs on: Elastic VM (in ~/elastic)
 ```bash
-printf '%s\n' '{"size": 100, "sort": [{"@timestamp": "asc"}], "query": {"bool": {"filter": [' '{"range": {"@timestamp": {"gte": "2026-11-11T12:00:00Z", "lt": "2026-11-11T12:15:00Z"}}},' '{"term": {"host.name": "win10-victim"}},' '{"query_string": {"query": "<the Lucene query from conversions/elastic/<rule>.lucene>"}}' ']}}}' > query.json
+printf '%s\n' '{"size": 100, "sort": [{"@timestamp": "asc"}], "query": {"bool": {"filter": [' '{"range": {"@timestamp": {"gte": "2026-11-11T12:00:00Z", "lt": "2026-11-11T12:02:00Z"}}},' '{"term": {"host.name": "win10-victim"}},' '{"query_string": {"query": "<the Lucene query from conversions/elastic/<rule>.lucene>"}}' ']}}}' > query.json
 python3 -m json.tool query.json
-curl -s --cacert lab-ca.crt -u elastic -H "Content-Type: application/json" "https://10.10.56.40:9200/logs-*/_search" -d @query.json -o events.json
-curl -s --cacert lab-ca.crt -u elastic -H "Content-Type: application/json" "https://10.10.56.40:9200/.alerts-security.alerts-default/_search" -d @query-alerts.json -o alerts.json
+curl -s --cacert lab-ca.crt -u elastic -H "Content-Type: application/json" "https://10.10.56.40:9200/logs-*/_search" -d @query.json -o events.json -w 'HTTP %{http_code}\n'
+curl -s --cacert lab-ca.crt -u elastic -H "Content-Type: application/json" "https://10.10.56.40:9200/.alerts-security.alerts-default/_search" -d @query-alerts.json -o alerts.json -w 'HTTP %{http_code}\n'
 ```
+
+Expected: `HTTP 200` for each request, before anything is copied with `scp`. A wrong password
+returns `HTTP 401`, and the error text is then inside the output file.
 
 `query-alerts.json` is the same query without the `host.name` term and the `query_string`
 filter (alerts carry the rule's name in `kibana.alert.rule.name`). VERIFY: the alerts index name
@@ -138,15 +170,15 @@ Filter `archives.json` (all events) and `alerts.json` (rule hits) for the window
 
 Runs on: Wazuh VM
 ```bash
-FROM="2026-11-11T12:00:00"; TO="2026-11-11T12:15:00"
-sudo jq -c --arg from "$FROM" --arg to "$TO" 'select(.agent.name == "win10-victim" and .timestamp >= $from and .timestamp < $to)' /var/ossec/logs/archives/archives.json > ~/events.json
-sudo jq -c --arg from "$FROM" --arg to "$TO" 'select(.agent.name == "win10-victim" and .timestamp >= $from and .timestamp < $to)' /var/ossec/logs/alerts/alerts.json > ~/alerts.json
+FROM="2026-11-11T12:00:00"; TO="2026-11-11T12:02:00"
+sudo jq -R -c --arg from "$FROM" --arg to "$TO" 'fromjson? | select(.agent.name == "win10-victim" and .timestamp >= $from and .timestamp < $to)' /var/ossec/logs/archives/archives.json > ~/events.json
+sudo jq -R -c --arg from "$FROM" --arg to "$TO" 'fromjson? | select(.agent.name == "win10-victim" and .timestamp >= $from and .timestamp < $to)' /var/ossec/logs/alerts/alerts.json > ~/alerts.json
 ```
 
 Runs on: host (PowerShell, in the repository folder)
 ```powershell
-scp <wazuh-user>@10.10.56.20:events.json inbox/<technique-key>/wazuh/events.json
-scp <wazuh-user>@10.10.56.20:alerts.json inbox/<technique-key>/wazuh/alerts.json
+scp wazuh-user@10.10.56.20:events.json inbox/<technique-key>/wazuh/events.json
+scp wazuh-user@10.10.56.20:alerts.json inbox/<technique-key>/wazuh/alerts.json
 ```
 
 For any `not-detected` run, the unfiltered `events.json` of the window is what lets the write-up
@@ -187,22 +219,28 @@ password, a key, or a user or host name from outside the lab.
 The sanitizer refuses a `run.yaml` that does not pass the run schema and says which field is
 wrong (never its value).
 
-## 8. Phase 2 field check (one sitting per SIEM, last)
+## 8. Field check (one per SIEM)
 
 The field check proves which field names each SIEM really uses for the events the rules need
-(PLAN.md D6), so a later "not detected" cannot be a field-mapping bug. For each SIEM:
+(PLAN.md D6), so a later "not detected" cannot be a field-mapping bug. The three Phase 2 field
+checks are done; the names they proved are in [field-check.md](field-check.md). They used the key
+`HKCU\Software\soclab-fieldcheck`, for which the Sysmon configuration logs no event 13. The steps
+below use a value under the Run key instead, so a repeated field check can prove event 13. For each
+SIEM:
 
 1. Power on the SIEM VM; revert the victim to `S20-atomic-ready`; power it on; start only this
-   SIEM's agent (section 2, steps 3-5).
-2. On the victim, note the UTC time, then run the three actions; the `runas` prompt gets a wrong
-   password on purpose (one failed logon, Security 4625):
+   SIEM's agent (section 2, steps 2-5).
+2. On the victim (never on the host), wait about 5 minutes after the boot, note the UTC time, then
+   run the actions; the `runas` prompt gets a wrong password on purpose (one failed logon, Security
+   4625):
 
 Runs on: victim (PowerShell, as labadmin, not elevated)
 ```powershell
 [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
 whoami
-reg add HKCU\Software\soclab-fieldcheck /v x /d 1 /f
+reg add HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v soclab-fieldcheck /d 1 /f
 runas /user:labuser cmd
+reg delete HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v soclab-fieldcheck /f
 [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
 ```
 
@@ -222,12 +260,11 @@ Runs on: Elastic VM (the `query_string` in query.json)
 
 Runs on: Wazuh VM (the jq filter, in place of the one in section 4)
 ```bash
-sudo jq -c --arg from "$FROM" --arg to "$TO" 'select(.agent.name == "win10-victim" and .timestamp >= $from and .timestamp < $to and ((.data.win.system.channel == "Microsoft-Windows-Sysmon/Operational" and (.data.win.system.eventID == "1" or .data.win.system.eventID == "13")) or (.data.win.system.channel == "Security" and .data.win.system.eventID == "4625")))' /var/ossec/logs/archives/archives.json > ~/events.json
+sudo jq -R -c --arg from "$FROM" --arg to "$TO" 'fromjson? | select(.agent.name == "win10-victim" and .timestamp >= $from and .timestamp < $to and ((.data.win.system.channel == "Microsoft-Windows-Sysmon/Operational" and (.data.win.system.eventID == "1" or .data.win.system.eventID == "13")) or (.data.win.system.channel == "Security" and .data.win.system.eventID == "4625")))' /var/ossec/logs/archives/archives.json > ~/events.json
 ```
 
-VERIFY: these filters use the field names this field check is meant to prove. If one returns
-nothing, widen it (drop the field conditions, keep the time window and the host), export that
-instead, and say so in `notes`; finding the right names is the point of the exercise.
+These filters worked in the Phase 2 field checks. If one returns nothing, widen it (drop the field
+conditions, keep the time window and the host), export that instead, and say so in `notes`.
 
 4. Write `inbox/_fieldcheck/<siem>/run.yaml` from the example (it is already a field check; set
    `siem`, `agent`, `run_id`, the two times, and the checklist).

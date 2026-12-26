@@ -12,6 +12,9 @@ names where it runs: `host` (the Windows 11 laptop with VMware Workstation), `vi
   cannot read vendor documentation (its network access is limited to PyPI), so each marker says
   what to compare against. If the documentation differs, follow the documentation and report the
   difference (see "Reporting a wrong step" below).
+- The owner ran runbooks 01-11 step by step in sittings 1-9 (2026-11-14 to 2026-12-26) and reported
+  what had to change. Where the report describes a fix in words and not as a command line, the
+  command shown is the usual form written by Claude and the text says "described by the owner".
 - Every runbook ends with "Sources to check": the official pages to compare with.
 - Secrets are never written here. Templates use the placeholder `CHANGE_ME`; real values live in
   the VM's local `.env` or in your password manager. Vendor default credentials are not written
@@ -28,16 +31,16 @@ names where it runs: `host` (the Windows 11 laptop with VMware Workstation), `vi
 | VM | Hostname | VMnet10 address | RAM | vCPU | Notes |
 |---|---|---|---|---|---|
 | host adapter | - | 10.10.56.1 | - | - | not reachable from the lab VMs (checked from the victim, runbook 01, section 2); browser and `scp` |
-| Windows 10 victim | `win10-victim` | 10.10.56.10 | 6 GB | 2-4 | Sysmon, three agents, one running at a time |
-| Wazuh (OVA) | `wazuh-server` | 10.10.56.20 | 8 GB | 4 | manager, indexer, dashboard; Amazon Linux 2023; hardware compatibility 6.5-7.x, not upgraded |
-| Splunk | `splunk-server` | 10.10.56.30 | 8 GB | 4 | existing Ubuntu Server 24.04.5 VM; Splunk Enterprise is reinstalled by runbook 07 (Free licence, `ufw`) |
+| Windows 10 victim | `win10-victim` | 10.10.56.10 | 6 GB | 4 | Sysmon, three agents, one running at a time |
+| Wazuh (OVA) | `wazuh-server` | 10.10.56.20 | 8 GB | 4 | manager, indexer, dashboard; Amazon Linux 2023; hardware compatibility 7, not upgraded |
+| Splunk | `splunk-server` | 10.10.56.30 | 8 GB | 4 | existing Ubuntu Server 24.04.5 VM; Splunk Enterprise reinstalled by runbook 07 (Free licence, `ufw`) |
 | Elastic | `elastic-siem` | 10.10.56.40 | 8 GB | 4 | full clone of the Splunk VM with Splunk removed (runbook 05 verifies it); Elasticsearch and Kibana in Docker |
-| Kali | `kali` | 10.10.56.50 | 6 GB | not reported | powered on only for T1110.001; lab work as the account `kali` |
+| Kali | `kali` | 10.10.56.50 | 6 GB | 4 | powered on only for T1110.001; lab work as the account `kali` |
 
 The host names `splunk-server` and `elastic-siem` are kept (amendment A18) and the Wazuh VM is
 `wazuh-server` as shipped; the owner renamed Kali to `kali` in sitting 1, and the victim is
-renamed in runbook 03. The VMware display names must contain no earlier course name (the owner's
-confirmation is still open). The lab Linux users are `hasker` on the Splunk and Elastic VMs,
+renamed in runbook 03. The VMware display names must contain no earlier course name (confirmed
+by the owner, 2026-12-26). The lab Linux users are `hasker` on the Splunk and Elastic VMs,
 `wazuh-user` on the Wazuh VM and `kali` on Kali (owner decisions S1-3, S1-4). The Ubuntu VMs stay
 on 24.04.x (amendment A22).
 

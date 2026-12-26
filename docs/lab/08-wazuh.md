@@ -49,11 +49,9 @@ with host" for this VM in VMware (VM -> Settings -> Options -> VMware Tools).
 
 ## 3. Dashboard in UTC (amendment A10)
 
-Wazuh dashboard (`https://10.10.56.20` from the host browser) -> menu -> Dashboard management ->
-Advanced settings -> "Timezone for date formatting" (`dateFormat:tz`) -> `UTC` -> Save.
-
-VERIFY: the menu path against the Wazuh dashboard documentation for your version (it is based on
-OpenSearch Dashboards, where the setting has the same key).
+Wazuh dashboard (`https://10.10.56.20` from the host browser) -> menu -> Dashboards management ->
+Advanced settings -> search for `Timezone` -> `UTC` -> Save. It was `Browser`, which shows the host's
+local time.
 
 ## 4. `logall_json` (PLAN.md D15)
 
@@ -130,11 +128,15 @@ Filter a run window (UTC; `timestamp` strings compare correctly because the mana
 
 Runs on: Wazuh VM
 ```bash
-FROM="2026-11-11T12:00:00"; TO="2026-11-11T12:15:00"
-sudo jq -c --arg from "$FROM" --arg to "$TO" 'select(.agent.name == "win10-victim" and .timestamp >= $from and .timestamp < $to)' /var/ossec/logs/alerts/alerts.json > ~/alerts.json
-sudo jq -c --arg from "$FROM" --arg to "$TO" 'select(.agent.name == "win10-victim" and .timestamp >= $from and .timestamp < $to)' /var/ossec/logs/archives/archives.json > ~/events.json
+FROM="2026-11-11T12:00:00"; TO="2026-11-11T12:02:00"
+sudo jq -R -c --arg from "$FROM" --arg to "$TO" 'fromjson? | select(.agent.name == "win10-victim" and .timestamp >= $from and .timestamp < $to)' /var/ossec/logs/alerts/alerts.json > ~/alerts.json
+sudo jq -R -c --arg from "$FROM" --arg to "$TO" 'fromjson? | select(.agent.name == "win10-victim" and .timestamp >= $from and .timestamp < $to)' /var/ossec/logs/archives/archives.json > ~/events.json
 wc -l ~/alerts.json ~/events.json
 ```
+
+`archives.json` is written while you read it, so it can end in a half-written line. `-R` with
+`fromjson?` reads line by line and skips a line that is not complete JSON, where plain `jq` stops with
+an error.
 
 If the window spans midnight UTC, the earlier part is in the rotated files under
 `/var/ossec/logs/alerts/<year>/<Mon>/` and `/var/ossec/logs/archives/<year>/<Mon>/`; run the same

@@ -4,7 +4,7 @@ Kali is powered on only for T1110.001 (password guessing over SMB, PLAN.md D7 #1
 netexec and the word list [lab/kali/wordlist.txt](../../lab/kali/wordlist.txt).
 
 Before you start: runbook [01](01-network.md) is done for Kali (static 10.10.56.50 on `eth1`;
-`eth0` is NAT).
+`eth0` is NAT). Do all work in this runbook signed in as `kali`.
 
 ## 1. Hardware, name, account, time (host and Kali)
 
@@ -34,10 +34,12 @@ Runs on: Kali
 whoami
 hostname
 sudo timedatectl set-timezone UTC
+sudo timedatectl set-ntp false
 timedatectl
 ```
 
-Expected: `kali` twice, and `Time zone: Etc/UTC` (or `UTC`). The password of `kali` lives only in
+Expected: `kali` twice, `Time zone: Etc/UTC` (or `UTC`), and NTP off: the time comes from VMware
+Tools only. The password of `kali` lives only in
 your password manager.
 
 ## 2. netexec
@@ -69,8 +71,8 @@ The burst rule needs at least 10 failed logons per source address within 5 minut
 generic words plus the real password as its last line gives 20 failures before the one success.
 The committed list never contains the lab password.
 
-Copy the list to Kali. Kali needs its SSH server running for this (`sudo systemctl start ssh`;
-stop it again afterwards with `sudo systemctl stop ssh`):
+Copy the list to the home folder of `kali`. Kali's SSH server is enabled at boot
+(`sudo systemctl enable --now ssh`):
 
 Runs on: host (PowerShell, in the repository folder)
 ```powershell
@@ -79,20 +81,19 @@ scp lab/kali/wordlist.txt kali@10.10.56.50:
 
 Runs on: Kali
 ```bash
-mkdir -p ~/soclab
-mv ~/wordlist.txt ~/soclab/wordlist.txt
-wc -l ~/soclab/wordlist.txt
+whoami
+wc -l ~/wordlist.txt
 ```
 
-Expected: `20`.
+Expected: `kali` and `20`.
 
 ## 4. Disconnect the installer ISOs on every VM (amendment A25)
 
 An installer ISO left in a VM's virtual CD/DVD drive stores a host path in the VM's settings,
 can be booted by mistake, and may show up in a window you later crop. Do this for all five VMs
-(victim, Wazuh, Splunk, Elastic, Kali), each powered off. After sitting 1 (2026-11-14) it is
-done on the victim and on Kali; the Splunk and Elastic VMs are still to do, and the Wazuh VM
-was not reported:
+(victim, Wazuh, Splunk, Elastic, Kali), each powered off. State on 2026-12-26, read by the owner from
+the VMs' settings files: "Connect at power on" is off on all five. Kali uses the physical drive; the
+victim, Splunk and Elastic VMs still name an ISO image, which is not connected (step 3 not done):
 
 1. VM -> Settings -> CD/DVD (SATA or IDE).
 2. Untick "Connected" and "Connect at power on".
@@ -121,9 +122,9 @@ history:
 Runs on: Kali
 ```bash
 read -r -s -p "labuser password (not echoed): " pw; echo
-printf '%s\n' "$pw" >> ~/soclab/wordlist.txt
+printf '%s\n' "$pw" >> ~/wordlist.txt
 unset pw
-wc -l ~/soclab/wordlist.txt
+wc -l ~/wordlist.txt
 ```
 
 Expected: `21`. The guessing run uses netexec's SMB module with local-account authentication
@@ -132,7 +133,7 @@ against the victim, for example:
 Runs on: Kali
 ```bash
 date -u +%Y-%m-%dT%H:%M:%SZ
-netexec smb 10.10.56.10 -u labuser -p ~/soclab/wordlist.txt --local-auth
+netexec smb 10.10.56.10 -u labuser -p ~/wordlist.txt --local-auth
 date -u +%Y-%m-%dT%H:%M:%SZ
 ```
 

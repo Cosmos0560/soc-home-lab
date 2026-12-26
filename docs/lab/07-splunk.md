@@ -1,5 +1,8 @@
 # 07 Splunk VM
 
+Done in sitting 6: the VM now runs Splunk Enterprise 10.6.2.5 (`versions.md`). The text below
+describes the VM as it was found and how it was rebuilt.
+
 The Splunk VM already exists from an earlier course: Ubuntu Server 24.04.5, hostname
 `splunk-server` (kept, amendment A18), lab user `hasker`, and Splunk Enterprise 9.3.0 in
 `/opt/splunk` with boot-start, already in the Free licence group, instrumentation off, no indexed
@@ -8,11 +11,6 @@ of support on 2026-07-24 and that 9.3.0 is its first, unpatched release. Because
 data, this runbook removes that install and installs the current Splunk Enterprise release, with
 the Free licence for the whole project (risk R3 resolved), behind a firewall that replaces the
 authentication Splunk Free does not have (amendment A15, threat T13).
-
-If you decide to stay on 9.3.0 instead: say so in chat before this sitting. Sections 2 and 3 are
-then skipped, this runbook is rewritten to document the existing install, and the README
-Limitations state that the Splunk version is past end of support. Section 1 (firewall) applies
-either way.
 
 Template: [lab/splunk/indexes.conf](../../lab/splunk/indexes.conf).
 
@@ -77,8 +75,7 @@ Test-NetConnection <NAT address of the Splunk VM> -Port 8000
 ```
 
 Expected, and seen in sitting 1: `TcpTestSucceeded : True` for 10.10.56.30 and `False` for the
-NAT address. The checks from the victim (8000 and 8089 must be `False`) are in section 7; they
-were not reported from sitting 1 and are still open.
+NAT address. The checks from the victim (8000 and 8089 must be `False`) are in section 7.
 
 ## 2. Remove the old Splunk 9.3.0 install (amendment A14)
 
@@ -134,18 +131,18 @@ script names above are the defaults and yours may differ: use the names the firs
 The download and the install happen in a NAT window of the Splunk VM, with your own splunk.com
 account. No licence key or password is written in this repository or pasted in chat.
 
-1. On the host, sign in at splunk.com, open the Splunk Enterprise download page, choose Linux and
-   the `.tgz` package, and copy the "Command Line (wget)" link. Note the version number and the
-   checksum that the page publishes beside the download (paste the version in chat for
-   `versions.md`).
+1. On the host, sign in at splunk.com (the download needs a login), open the Splunk Enterprise
+   download page, choose Linux and the `.tgz` package, and copy the "Command Line (wget)" link. Note
+   the version number and download the `.sha512` file that the page offers as the checksum (paste
+   the version in chat for `versions.md`).
 
 VERIFY: that the version offered is a supported release (not past its end-of-support date)
 against the Splunk software support policy page, and that Ubuntu 24.04 on x86-64 is in its system
 requirements.
 
-2. Connect the NAT adapter (Network Adapter, the first one) on the Splunk VM and check that a default route exists. Apply
-   the pending 24.04 security updates while the window is open, then download and verify the
-   file:
+2. Connect the NAT adapter (Network Adapter, the first one) on the Splunk VM and check that a
+   default route exists. Apply the pending 24.04 security updates while the window is open, then
+   download and verify the file:
 
 Runs on: Splunk VM
 ```bash
@@ -157,11 +154,8 @@ wget -O splunk.tgz "<the wget link from the download page>"
 sha512sum splunk.tgz
 ```
 
-Compare the hash with the checksum on the download page, character by character. If they differ,
+Compare the hash with the one in the `.sha512` file, character by character. If they differ,
 delete `splunk.tgz` and stop: report it.
-
-VERIFY: the checksum algorithm the download page publishes (the command above assumes SHA-512;
-use `sha256sum` or `md5sum` if the page lists that instead) and the wget link form.
 
 3. Create the dedicated non-root user (skip the first line if `id splunk` in section 2 showed
    that it exists), unpack, and hand over ownership:
@@ -177,9 +171,6 @@ ls -ld /opt/splunk
 
 Expected: `/opt/splunk` owned by `splunk splunk`.
 
-VERIFY: the unpack and ownership steps against the Splunk documentation "Install Splunk
-Enterprise on Linux" (tarball method) for the version you downloaded.
-
 4. The admin account is created at first start from a seed file, so no password is typed on a
    command line or lands in the shell history. Create the file with an editor:
 
@@ -190,10 +181,8 @@ sudo -u splunk nano /opt/splunk/etc/system/local/user-seed.conf
 
    Type three lines: the stanza header `[user_info]`, then the `USERNAME` setting with the value
    `admin`, then the `PASSWORD` setting with a long random value from your password manager. The
-   value is never written in this repository and never pasted in chat. Save and close.
-
-VERIFY: the stanza and setting names of `user-seed.conf` against the "user-seed.conf" page of the
-Splunk Admin Manual for your version.
+   value is never written in this repository and never pasted in chat. The file must hold the real
+   password before the first start: placeholder text would become the password. Save and close.
 
 5. First start as the `splunk` user, then check that the seed file is gone, or at least holds no
    plaintext password:
@@ -252,7 +241,8 @@ time the admin password is used). Settings -> Licensing -> Change license group 
 Free, and the reason for section 1.
 
 Then Settings -> Instrumentation: turn off every data-sharing switch the page offers (usage data
-and support data), so the VM never tries to send anything out during a NAT window.
+and support data). Some telemetry items are shown as "Automatically enabled" and cannot be switched
+off in the UI. Isolation covers them: the VM has no route to the internet outside a NAT window.
 
 Runs on: Splunk VM
 ```bash
@@ -268,10 +258,6 @@ What Free means for this project (PLAN.md D5): no scheduled searches and no aler
 Splunk write-up "detected" means that the committed search, run ad hoc or as a saved search,
 returns the attack events for the run window; and a daily indexing limit that one victim's logs
 do not approach.
-
-VERIFY: the menu path "Change license group", the `list licenser-groups` output form, the Free
-licence limits and the Instrumentation switches against "About Splunk Free" and "Share data in
-Splunk Enterprise" for your version.
 
 ## 5. Host name, time zone, no release upgrade (amendments A18, A22)
 
@@ -347,9 +333,6 @@ sudo ss -tlnp | grep -E ':(8000|8089|9997) '
 sudo ufw status verbose
 ```
 
-VERIFY: `enable listen` and `display listen` against the Splunk documentation "Enable a receiver"
-for your version.
-
 Now prove the rules of section 1 from both sides. From the host, Splunk Web and the management
 port answer:
 
@@ -361,23 +344,24 @@ Test-NetConnection 10.10.56.30 -Port 8089
 
 Expected: `TcpTestSucceeded : True` twice.
 
-From the victim (powered on, NAT disconnected), only the forwarder port and SSH answer:
+From the victim (powered on, NAT disconnected), only the forwarder port and SSH answer.
+`Test-NetConnection` can pick the wrong interface on the victim, so the check opens the connection
+directly and gives up after 3 seconds (described by the owner):
 
 Runs on: victim (PowerShell)
 ```powershell
-Test-NetConnection 10.10.56.30 -Port 8000
-Test-NetConnection 10.10.56.30 -Port 8089
-Test-NetConnection 10.10.56.30 -Port 9997
-Test-NetConnection 10.10.56.30 -Port 22
+foreach ($port in 8000, 8089, 9997, 22) {
+    $client = New-Object System.Net.Sockets.TcpClient
+    try { $open = $client.ConnectAsync("10.10.56.30", $port).Wait(3000) } catch { $open = $false }
+    "$port $open"
+    $client.Close()
+}
 ```
 
-Expected: `False` for 8000 and 8089, `True` for 9997 and 22. If 8000 or 8089 answers from the
-victim, stop: the Splunk VM must not be used for a run until `sudo ufw status verbose` shows the
-rules of section 1 and this check passes. Paste the four results in chat (True or False only).
-The check is repeated after every change to the Splunk VM's network or firewall.
-
-VERIFY: `Test-NetConnection -Port` on the victim's Windows 10 build (it is part of the built-in
-NetTCPIP module).
+Expected, and reported: `False` for 8000 and 8089, `True` for 9997 and 22. If 8000 or 8089 answers
+from the victim, stop: the Splunk VM must not be used for a run until `sudo ufw status verbose`
+shows the rules of section 1 and this check passes. Paste the four results in chat (True or False
+only). The check is repeated after every change to the Splunk VM's network or firewall.
 
 ## 8. The two add-ons
 
@@ -399,17 +383,23 @@ sudo -u splunk /opt/splunk/bin/splunk display app
 rm /tmp/<windows-addon-file>.tgz /tmp/<sysmon-addon-file>.tgz
 ```
 
-VERIFY: `install app` against the Splunk CLI reference, and each add-on's Splunkbase page for
-where it must be installed (search head and indexer: here both are this VM).
-
 Paste in chat the two add-on versions for `versions.md`.
 
 ## 9. Splunk Web in UTC (amendment A10)
 
-Splunk Web (`http://10.10.56.30:8000` from the host browser) -> the user menu (top bar) ->
-Preferences -> Global -> Time zone -> `(GMT) Coordinated Universal Time` -> Apply.
+With the Free licence Splunk Web has no user menu, so the time zone is set in `user-prefs.conf`
+(value `Etc/UTC`, described by the owner):
 
-VERIFY: the menu path against the Splunk documentation "Set user preferences" for your version.
+Runs on: Splunk VM
+```bash
+sudo -u splunk mkdir -p /opt/splunk/etc/apps/user-prefs/local
+printf '%s\n' '[general]' 'tz = Etc/UTC' | sudo -u splunk tee /opt/splunk/etc/apps/user-prefs/local/user-prefs.conf
+sudo systemctl restart Splunkd
+```
+
+VERIFY: the folder of `user-prefs.conf` against the "user-prefs.conf" page of the Splunk Admin
+Manual; the owner reported the file name and the value, not the path or the setting name `tz`. Check
+the result in Splunk Web: event times must equal UTC.
 
 ## 10. Check that nothing else exists (amendment A9, reduced by A14)
 
@@ -443,6 +433,7 @@ reverts to them.
 - Splunk Enterprise download page and published checksums: https://www.splunk.com/en_us/download/splunk-enterprise.html
 - Splunk software support policy (supported versions and end-of-support dates): https://www.splunk.com/en_us/legal/splunk-software-support-policy.html
 - System requirements for Splunk Enterprise: https://docs.splunk.com/Documentation/Splunk/latest/Installation/Systemrequirements
+- user-prefs.conf: https://docs.splunk.com/Documentation/Splunk/latest/Admin/User-prefsconf
 - user-seed.conf: https://docs.splunk.com/Documentation/Splunk/latest/Admin/User-seedconf
 - Create secure administrator credentials: https://docs.splunk.com/Documentation/Splunk/latest/Security/Secureyouradminaccount
 - Run Splunk Enterprise as a systemd service: https://docs.splunk.com/Documentation/Splunk/latest/Admin/RunSplunkassystemdservice
