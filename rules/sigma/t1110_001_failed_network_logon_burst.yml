@@ -1,0 +1,28 @@
+title: Burst of Failed Network Logons from One Address
+id: 6b35ed63-b385-41fe-b75d-071123981f2d
+status: experimental
+description: >-
+    At least 10 failed network logons from one source address within 5 minutes, as password
+    guessing over SMB produces them. Counts the matches of the rule failed_network_logon.
+references:
+    - https://attack.mitre.org/techniques/T1110/001/
+author: Otabek Yakubov
+date: 2026-12-26
+license: MIT
+tags:
+    - attack.credential-access
+    - attack.t1110.001
+correlation:
+    type: event_count
+    rules:
+        - failed_network_logon
+    group-by:
+        - IpAddress
+    timespan: 5m
+    condition:
+        gte: 10
+falsepositives:
+    - A service or script that retries with an old password
+    - Vulnerability scanners
+    - Several users behind one address (NAT, terminal server)
+level: high

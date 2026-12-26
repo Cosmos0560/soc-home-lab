@@ -1,0 +1,31 @@
+title: Value Set Under a Registry Run Key
+id: 694180ae-403e-4c90-8927-67456e209a93
+status: experimental
+description: >-
+    A value was written under a Run or RunOnce key of the machine or of a user, so that a
+    program starts at the next logon. The leading part of the key is left open: it covers HKLM,
+    HKU with a SID and WOW6432Node.
+references:
+    - https://attack.mitre.org/techniques/T1547/001/
+    - https://github.com/redcanaryco/atomic-red-team/blob/145712bc6e89d567245eb3219459e09f7cd8db16/atomics/T1547.001/T1547.001.md
+author: Otabek Yakubov
+date: 2026-12-26
+license: MIT
+tags:
+    - attack.persistence
+    - attack.privilege-escalation
+    - attack.t1547.001
+logsource:
+    product: windows
+    category: registry_set
+detection:
+    selection:
+        TargetObject|contains:
+            - '\Microsoft\Windows\CurrentVersion\Run\'
+            - '\Microsoft\Windows\CurrentVersion\RunOnce\'
+            - '\Microsoft\Windows\CurrentVersion\Policies\Explorer\Run\'
+    condition: selection
+falsepositives:
+    - Installers and updaters of legitimate software that starts at logon
+    - Users who switch on "start with Windows" in a program
+level: medium

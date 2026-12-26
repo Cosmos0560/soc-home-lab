@@ -1,0 +1,30 @@
+title: Scheduled Task Registered
+id: df7f9897-2aea-45e0-a03f-1cdfb6d972d3
+status: experimental
+description: >-
+    Windows registered a scheduled task (Security 4698), whatever program or interface created
+    it. Needs the audit subcategory Other Object Access Events. The task name and its XML in
+    the event show what it runs.
+references:
+    - https://attack.mitre.org/techniques/T1053/005/
+    - https://github.com/redcanaryco/atomic-red-team/blob/145712bc6e89d567245eb3219459e09f7cd8db16/atomics/T1053.005/T1053.005.md
+author: Otabek Yakubov
+date: 2026-12-26
+license: MIT
+tags:
+    - attack.execution
+    - attack.persistence
+    - attack.privilege-escalation
+    - attack.t1053.005
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4698
+    condition: selection
+falsepositives:
+    - Windows itself, which registers and re-registers its own tasks
+    - Installers and updaters
+    - Administrators and management tools
+level: low

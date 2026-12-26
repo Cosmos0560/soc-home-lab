@@ -24,7 +24,9 @@ allow:
   # hasker is the lab-only Linux account on the Splunk and Elastic VMs (A19). wazuh-user is the
   # Wazuh OVA's login user; kali is the lab-only account on Kali (S1-3, S1-4). The owner's
   # personal Kali account is deliberately absent, so it would be redacted.
-  users: [labadmin, labuser, hasker, wazuh-user, kali]
+  # T1136.001_CMD is the account that the Atomic test of T1136.001 creates (A7): a public default
+  # value of that test, not a person.
+  users: [labadmin, labuser, hasker, wazuh-user, kali, T1136.001_CMD]
   # Well-known Windows principals and the authorities they belong to; they identify nobody.
   principals:
     - SYSTEM

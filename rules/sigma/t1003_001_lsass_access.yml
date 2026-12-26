@@ -1,0 +1,49 @@
+title: LSASS Process Opened with Memory Read Rights
+id: 82ce15ec-56ba-45b9-9558-5a78a4f55dea
+status: experimental
+description: >-
+    A process opened lsass.exe with an access mask that allows reading its memory (Sysmon 10).
+    The masks are usual combinations that contain PROCESS_VM_READ (0x10), up to full access; an
+    unusual combination is missed. Two Windows processes that can open lsass.exe with full
+    access at boot, and the Defender engine, are filtered by path.
+references:
+    - https://attack.mitre.org/techniques/T1003/001/
+    - https://github.com/redcanaryco/atomic-red-team/blob/145712bc6e89d567245eb3219459e09f7cd8db16/atomics/T1003.001/T1003.001.md
+author: Otabek Yakubov
+date: 2026-12-26
+license: MIT
+tags:
+    - attack.credential-access
+    - attack.t1003.001
+logsource:
+    product: windows
+    category: process_access
+detection:
+    selection:
+        TargetImage|endswith: '\lsass.exe'
+        GrantedAccess:
+            - '0x1010'
+            - '0x1038'
+            - '0x1410'
+            - '0x1418'
+            - '0x1438'
+            - '0x143a'
+            - '0x1f0fff'
+            - '0x1f1fff'
+            - '0x1f2fff'
+            - '0x1f3fff'
+            - '0x1fffff'
+    filter_windows:
+        SourceImage:
+            - 'C:\Windows\System32\csrss.exe'
+            - 'C:\Windows\System32\wininit.exe'
+    filter_defender:
+        SourceImage|startswith:
+            - 'C:\ProgramData\Microsoft\Windows Defender\Platform\'
+            - 'C:\Program Files\Windows Defender\'
+    condition: selection and not 1 of filter_*
+falsepositives:
+    - Other security products and monitoring agents
+    - Task Manager and debuggers used by an administrator
+    - Windows Error Reporting when lsass.exe itself fails
+level: high

@@ -1,0 +1,28 @@
+title: Failed Network Logon
+id: 195a427e-218d-4785-a537-e5eeb4d5c59e
+name: failed_network_logon
+status: experimental
+description: >-
+    A logon over the network (logon type 3, for example SMB) failed. One event says little; the
+    rule is the base of the burst rule t1110_001_failed_network_logon_burst.yml and of the
+    triage by source address.
+references:
+    - https://attack.mitre.org/techniques/T1110/001/
+author: Otabek Yakubov
+date: 2026-12-26
+license: MIT
+tags:
+    - attack.credential-access
+    - attack.t1110.001
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4625
+        LogonType: 3
+    condition: selection
+falsepositives:
+    - Mistyped or expired passwords
+    - Services and mapped drives that still use an old password
+level: low

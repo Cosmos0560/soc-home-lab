@@ -1,0 +1,49 @@
+title: PowerShell Started with an Encoded Command
+id: 78016fb2-32fa-47fb-9717-098c7b8d91f5
+status: experimental
+description: >-
+    PowerShell was started with a Base64 command (-EncodedCommand). PowerShell accepts
+    abbreviations of the parameter, so they are listed, each between spaces: -Encoding and
+    -ExecutionPolicy do not match.
+references:
+    - https://attack.mitre.org/techniques/T1059/001/
+    - https://github.com/redcanaryco/atomic-red-team/blob/145712bc6e89d567245eb3219459e09f7cd8db16/atomics/T1059.001/T1059.001.md
+author: Otabek Yakubov
+date: 2026-12-26
+license: MIT
+tags:
+    - attack.execution
+    - attack.t1059.001
+logsource:
+    product: windows
+    category: process_creation
+detection:
+    selection_image:
+        - Image|endswith:
+            - '\powershell.exe'
+            - '\pwsh.exe'
+        - OriginalFileName:
+            - 'PowerShell.EXE'
+            - 'pwsh.dll'
+    selection_parameter:
+        CommandLine|contains:
+            - ' -e '
+            - ' -ec '
+            - ' -en '
+            - ' -enc '
+            - ' -enco '
+            - ' -encod '
+            - ' -encode '
+            - ' -encoded '
+            - ' -encodedc '
+            - ' -encodedco '
+            - ' -encodedcom '
+            - ' -encodedcomm '
+            - ' -encodedcomma '
+            - ' -encodedcomman '
+            - ' -encodedcommand '
+    condition: all of selection_*
+falsepositives:
+    - Management and deployment tools that start PowerShell with an encoded command
+    - Scripts that pass a parameter named -e to another program inside a -Command string
+level: medium

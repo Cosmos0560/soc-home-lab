@@ -761,3 +761,30 @@ def test_an_all_zero_guid_is_not_a_machine_part(tmp_path: Path) -> None:
     )
     sanitize(root, source, out_dir(root))
     assert "0x8000000000000000" in output_text(root)
+
+
+def test_the_atomic_test_account_survives_and_a_similar_name_does_not(tmp_path: Path) -> None:
+    """A7: the account of the T1136.001 test is public; everything around it is still redacted."""
+    account = "T1136.001_CMD"
+    root = make_root(tmp_path)
+    event = {
+        "data": {
+            "win": {
+                "eventdata": {
+                    "targetUserName": account,
+                    "subjectUserName": PRIVATE_USER,
+                    "samAccountName": account,
+                },
+                "system": {"computer": "win10-victim"},
+            }
+        },
+        "text": f'net user /add \\"{account}\\" by {PRIVATE_USER}',
+    }
+    other = {"data": {"win": {"eventdata": {"targetUserName": account + "2"}}}}
+    source = write_inbox(root, {"events.json": json.dumps([event, other])})
+    sanitize(root, source, out_dir(root))
+    first, second = (json.loads(line) for line in output_text(root).splitlines())
+    assert first["data"]["win"]["eventdata"]["targetUserName"] == account
+    assert account in first["text"]
+    assert PRIVATE_USER not in output_text(root)
+    assert second["data"]["win"]["eventdata"]["targetUserName"].startswith("REDACTED_USER_")

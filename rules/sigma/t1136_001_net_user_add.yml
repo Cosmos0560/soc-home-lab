@@ -1,0 +1,37 @@
+title: User Account Added with net.exe
+id: 7dcdb27d-a4fa-475f-9855-fde8db1d6e5a
+status: experimental
+description: >-
+    net.exe or net1.exe was started to add a user account. net.exe starts net1.exe with the
+    same arguments, so one command gives two events. Domain accounts (/domain) are another
+    technique and are filtered.
+references:
+    - https://attack.mitre.org/techniques/T1136/001/
+    - https://github.com/redcanaryco/atomic-red-team/blob/145712bc6e89d567245eb3219459e09f7cd8db16/atomics/T1136.001/T1136.001.md
+author: Otabek Yakubov
+date: 2026-12-26
+license: MIT
+tags:
+    - attack.persistence
+    - attack.t1136.001
+logsource:
+    product: windows
+    category: process_creation
+detection:
+    selection_image:
+        - Image|endswith:
+            - '\net.exe'
+            - '\net1.exe'
+        - OriginalFileName:
+            - 'net.exe'
+            - 'net1.exe'
+    selection_arguments:
+        CommandLine|contains|all:
+            - ' user '
+            - ' /add'
+    filter_domain:
+        CommandLine|contains: ' /domain'
+    condition: all of selection_* and not filter_domain
+falsepositives:
+    - Administrators and logon or setup scripts that create a local account on purpose
+level: medium

@@ -1,0 +1,27 @@
+title: Local Account Created
+id: d0585fe9-49d9-4f09-9282-19abb80a673b
+status: experimental
+description: >-
+    Windows created a user account (Security 4720). On a workstation or member server this is a
+    local account; on a domain controller the same event means a domain account.
+references:
+    - https://attack.mitre.org/techniques/T1136/001/
+    - https://github.com/redcanaryco/atomic-red-team/blob/145712bc6e89d567245eb3219459e09f7cd8db16/atomics/T1136.001/T1136.001.md
+author: Otabek Yakubov
+date: 2026-12-26
+license: MIT
+tags:
+    - attack.persistence
+    - attack.t1136.001
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4720
+    condition: selection
+falsepositives:
+    - Administrators and help desk staff who create an account on purpose
+    - Software that installs its own service account
+    - Imaging and first-time setup of a machine
+level: medium

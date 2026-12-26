@@ -1,0 +1,31 @@
+title: Event Log Cleared with wevtutil.exe
+id: a5f928c6-d882-4a20-ad7e-5885ebef22b7
+status: experimental
+description: >-
+    wevtutil.exe was started to clear an event log (cl or clear-log). The command line names
+    the cleared log, also when the event of the clear itself does not arrive. The technique was
+    T1070.001 in older ATT&CK versions.
+references:
+    - https://attack.mitre.org/techniques/T1685/005/
+    - https://github.com/redcanaryco/atomic-red-team/blob/145712bc6e89d567245eb3219459e09f7cd8db16/atomics/T1685.005/T1685.005.md
+author: Otabek Yakubov
+date: 2026-12-26
+license: MIT
+tags:
+    - attack.defense-impairment
+    - attack.t1685.005
+logsource:
+    product: windows
+    category: process_creation
+detection:
+    selection_image:
+        - Image|endswith: '\wevtutil.exe'
+        - OriginalFileName: 'wevtutil.exe'
+    selection_arguments:
+        CommandLine|contains:
+            - ' cl '
+            - ' clear-log '
+    condition: all of selection_*
+falsepositives:
+    - Administrators and maintenance scripts that clear logs on purpose
+level: high

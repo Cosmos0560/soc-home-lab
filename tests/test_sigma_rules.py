@@ -16,7 +16,7 @@ from sigma.cli.check import check as sigma_check_command
 
 from scripts import gate
 from soclab.mapping import MAPPING_PATH
-from soclab.sigma_rules import DRL_NOTICE, check_sigma_rules
+from soclab.sigma_rules import DRL_NOTICE, check_sigma_rules, rule_files
 from tests.helpers import PROJECT_ROOT, joined
 
 NAME = "t1059_001_sample_rule.yml"
@@ -226,3 +226,36 @@ def test_the_repository_rules_pass_both_checks_offline() -> None:
     assert check_sigma_rules(PROJECT_ROOT) == []
     done = _sigma_check(PROJECT_ROOT / "rules" / "sigma", config=True)
     assert done.exit_code == 0, done.output
+
+
+@pytest.mark.reads_repository
+def test_the_repository_has_the_planned_rules_by_the_owner() -> None:
+    """PLAN.md Phase 3. No rule claims to come from SigmaHQ (D24), so none has `related`."""
+    rules = {
+        file.stem: yaml.safe_load(file.read_text(encoding="utf-8"))
+        for file in rule_files(PROJECT_ROOT)
+    }
+    assert set(rules) == {
+        "t1003_001_comsvcs_minidump",
+        "t1003_001_lsass_access",
+        "t1053_005_schtasks_create",
+        "t1053_005_task_registered",
+        "t1059_001_powershell_encoded_command",
+        "t1110_001_failed_network_logon",
+        "t1110_001_failed_network_logon_burst",
+        "t1136_001_local_account_created",
+        "t1136_001_net_user_add",
+        "t1547_001_run_key_set",
+        "t1685_005_security_log_cleared",
+        "t1685_005_system_log_cleared",
+        "t1685_005_wevtutil_clear",
+    }
+    for name, rule in rules.items():
+        assert rule["author"] == "Otabek Yakubov", name
+        assert rule["status"] == "experimental", name
+        assert rule["license"] == "MIT", name
+        assert "related" not in rule, name
+    burst = rules["t1110_001_failed_network_logon_burst"]["correlation"]
+    assert burst["rules"] == [rules["t1110_001_failed_network_logon"]["name"]]
+    assert (burst["group-by"], burst["timespan"]) == (["IpAddress"], "5m")
+    assert burst["condition"] == {"gte": 10}

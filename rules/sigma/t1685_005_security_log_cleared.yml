@@ -1,0 +1,26 @@
+title: Security Event Log Cleared
+id: 617624f9-ec8e-4d09-8647-a798cd3fe663
+status: experimental
+description: >-
+    The Security log was cleared (Security 1102). Windows writes this event into the emptied
+    log. The technique was T1070.001 in older ATT&CK versions.
+references:
+    - https://attack.mitre.org/techniques/T1685/005/
+    - https://github.com/redcanaryco/atomic-red-team/blob/145712bc6e89d567245eb3219459e09f7cd8db16/atomics/T1685.005/T1685.005.md
+author: Otabek Yakubov
+date: 2026-12-26
+license: MIT
+tags:
+    - attack.defense-impairment
+    - attack.t1685.005
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 1102
+    condition: selection
+falsepositives:
+    - An administrator who clears the log on purpose, which policy should forbid
+    - Preparation of a machine image
+level: high

@@ -1,0 +1,32 @@
+title: Scheduled Task Created with schtasks.exe
+id: 76c7f988-28bb-4802-ac53-cc265b4edc4a
+status: experimental
+description: >-
+    schtasks.exe was started to create a scheduled task.
+references:
+    - https://attack.mitre.org/techniques/T1053/005/
+    - https://github.com/redcanaryco/atomic-red-team/blob/145712bc6e89d567245eb3219459e09f7cd8db16/atomics/T1053.005/T1053.005.md
+author: Otabek Yakubov
+date: 2026-12-26
+license: MIT
+tags:
+    - attack.execution
+    - attack.persistence
+    - attack.privilege-escalation
+    - attack.t1053.005
+logsource:
+    product: windows
+    category: process_creation
+detection:
+    selection_image:
+        - Image|endswith: '\schtasks.exe'
+        - OriginalFileName: 'schtasks.exe'
+    selection_arguments:
+        CommandLine|contains:
+            - ' /create'
+            - ' -create'
+    condition: all of selection_*
+falsepositives:
+    - Installers and updaters that register a task
+    - Administrators and management scripts
+level: medium

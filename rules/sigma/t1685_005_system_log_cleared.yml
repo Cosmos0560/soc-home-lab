@@ -1,0 +1,30 @@
+title: Event Log Cleared as Reported in the System Log
+id: 0f38d765-f7b7-412d-acb4-3d35e682006b
+status: experimental
+description: >-
+    An event log other than Security was cleared (System 104), which includes the System log
+    itself. The provider is part of the rule because other providers can use event ID 104 in
+    the System log. The technique was T1070.001 in older ATT&CK versions.
+references:
+    - https://attack.mitre.org/techniques/T1685/005/
+    - https://github.com/redcanaryco/atomic-red-team/blob/145712bc6e89d567245eb3219459e09f7cd8db16/atomics/T1685.005/T1685.005.md
+author: Otabek Yakubov
+date: 2026-12-26
+license: MIT
+tags:
+    - attack.defense-impairment
+    - attack.t1685.005
+logsource:
+    product: windows
+    service: system
+detection:
+    selection:
+        EventID: 104
+        Provider_Name:
+            - 'Microsoft-Windows-Eventlog'
+            - 'Eventlog'
+    condition: selection
+falsepositives:
+    - Administrators and support tools that clear an application log
+    - Preparation of a machine image
+level: medium
