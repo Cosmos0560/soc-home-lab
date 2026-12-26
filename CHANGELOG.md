@@ -4,3 +4,6 @@
 
 - Phase 1: repository skeleton, the gate (seven steps), the PreToolUse hook with this project's
   additions, `soclab check` (hygiene, local denylist, mapping structure), CI workflow.
+- Phase 2: lab runbooks 00-11 with the owner's corrections, configuration templates, `versions.md`, the
+  evidence sanitizer, and sanitized field checks from Wazuh, Splunk and Elastic with a field-name table;
+  `soclab check` also lints the runbooks and templates and compares evidence with its manifest.

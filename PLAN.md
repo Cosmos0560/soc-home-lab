@@ -460,8 +460,9 @@ Defender path exclusion for `C:\AtomicRedTeam`, then the NAT window with the dow
 NAT disconnected, then real-time protection off via `Set-MpPreference` in
 `lab/victim/defender-lab-mode.ps1` (the script refuses to run while a default route exists). The
 exclusion comes before the download because Defender quarantines parts of the atomics folder if it
-is downloaded first. Every revert restores this state; the
-host's Defender is never touched. Extra run for T1003.001: once from a snapshot with real-time
+is downloaded first. A revert restores this state except real-time protection, which Windows turns on
+again at every boot: the lab-mode script is run again at the start of every run (Phase 2b-2 deviation
+1, awaiting acceptance). The host's Defender is never touched. Extra run for T1003.001: once from a snapshot with real-time
 protection on, recording Defender's own events (Microsoft-Windows-Windows Defender/Operational
 1116/1117) as `prevented`, because "the EDR stopped it" is a real L1 outcome. Those events reach
 the SIEM through the agents' fifth channel (A4, D15), so they are exported like any other event.
@@ -854,8 +855,9 @@ fixtures, bidi and zero-width written as escapes, profile paths with and without
 `REDACTED_USER`); denylist (absent, present, tracked file fails, message never contains the
 term); ID forms; mapping loader (schema errors reported with path); socket ban fixture.
 Owner lab tasks: none in the lab. Non-lab:
-- [ ] Write `.local/denylist.txt` (host account names, real name if not the public one, home
+- [x] Write `.local/denylist.txt` (host account names, real name if not the public one, home
       Wi-Fi name, home LAN prefix, public IP, anything else private). Never share its content.
+      (Done as sitting 0 of Phase 2.)
 - [ ] Create the empty GitHub repository when ready, push after the phase (owner's step), and
       report whether both CI jobs are green, especially `secret-scanner --version`.
 Exit criteria: full gate green on Windows and WSL; hook blocks every listed form in a live test
@@ -963,35 +965,37 @@ Runbook lint: every fenced block has a "Runs on:" label, every runbook is linked
 `00-overview.md`, every `lab/` file is referenced by a runbook. `run.yaml.example` loads with the
 run schema.
 Owner lab tasks (checklist):
-- [ ] Sitting 1 housekeeping (A18, A21, A25): confirm that no VMware display name contains an
+- [x] Sitting 1 housekeeping (A18, A21, A25): confirm that no VMware display name contains an
       earlier course name; report the Wazuh VM's and Kali's host names and login users and the
       Wazuh VM's `/etc/os-release`; disconnect the installer ISOs from every VM's CD/DVD drive.
-      (Sitting 1, 2026-11-14: names, users and `/etc/os-release` reported; ISOs done on the
-      victim and Kali; open: the display-name confirmation and the ISOs of the Splunk and
-      Elastic VMs.)
+      (Sitting 1, 2026-11-14: names, users and `/etc/os-release` reported. 2026-12-26: display names
+      confirmed; no drive is connected at power on, three drives still name an ISO image, see the
+      changelog.)
 - [x] Create VMnet10; add the VMnet10 NIC to the four VMs other than Elastic; set static
       addresses (the Elastic VM's in runbook 05); verify the ping matrix and that nothing reaches
-      the internet with NAT disconnected. (Sitting 1, 2026-11-14; not tested yet: inbound to the
-      victim, the rows for .40, and the no-route check on the Linux VMs.)
-- [ ] Victim baseline (rename, accounts, updates, RAM exactly 6 GB, time sync, UTC, audit policy,
+      the internet with NAT disconnected. (Sitting 1, 2026-11-14; inbound to the
+      victim, the rows for .40 and the no-route check on the Linux VMs reported on 2026-12-26.)
+- [x] Victim baseline (rename, accounts, updates, RAM exactly 6 GB, time sync, UTC, audit policy,
       PowerShell logging, OpenSSH client check); take `S00-clean-os` after updates.
-- [ ] Install Sysmon with the pinned sysmon-modular config; record commit, sha256, licence.
-- [ ] Elastic VM per `05-elastic-vm.md`: verify the clone first (A17), then the network (A24),
+- [x] Install Sysmon with the pinned sysmon-modular config; record commit, sha256, licence.
+- [x] Elastic VM per `05-elastic-vm.md`: verify the clone first (A17), then the network (A24),
       swappiness, Docker and the stack; record `STACK_VERSION` and digests.
-- [ ] Splunk (A14, A15): remove 9.3.0, install the current Enterprise release (checksum, non-root
+- [x] Splunk (A14, A15): remove 9.3.0, install the current Enterprise release (checksum, non-root
       user, boot-start, `user-seed.conf`), Free licence group, instrumentation off, `ufw` rules
       verified, index, receiving, add-ons; record the version and the licence type. Wazuh: change
       default passwords; enable `logall_json`.
-- [ ] Install the three agents (A16: UF version chosen from Splunk's documentation); Manual
+- [x] Install the three agents (A16: UF version chosen from Splunk's documentation); Manual
       start; take `S10-telemetry`.
-- [ ] Install Invoke-AtomicRedTeam and the pinned atomics; Defender lab mode; disconnect NAT;
+- [x] Install Invoke-AtomicRedTeam and the pinned atomics; Defender lab mode; disconnect NAT;
       take `S20-atomic-ready`. Kali: take `K10-ready`.
-- [ ] Field check, per SIEM: revert victim, start that SIEM's agent, run `whoami`,
+- [x] Field check, per SIEM: revert victim, start that SIEM's agent, run `whoami`,
       `reg add HKCU\Software\soclab-fieldcheck /v x /d 1 /f` and one failed `runas` logon;
       export the resulting Sysmon event 1, Sysmon event 13 and Security 4625 as JSON to
-      `inbox/_fieldcheck/<siem>/` with a `run.yaml`.
-- [ ] Fill `docs/lab/versions.md` values in chat (Claude writes them in), and report every step
-      where the runbook was wrong.
+      `inbox/_fieldcheck/<siem>/` with a `run.yaml`. (Done for all three; the Sysmon configuration
+      logs no event 13 for this key, see the changelog.)
+- [x] Fill `docs/lab/versions.md` values in chat (Claude writes them in), and report every step
+      where the runbook was wrong. (Values not reported are listed by name in
+      `docs/phase-reports.md`.)
 Exit criteria: gate green; owner confirms each runbook ran (deviations recorded and the runbook
 fixed); `versions.md` complete; field-check exports from all three SIEMs sanitized into
 `evidence/_fieldcheck/` (the sanitizer's first slice is built here, minimal: JSON in, policy
@@ -1306,3 +1310,33 @@ Deviations from PLAN.md: <list or "none">
   `lab/victim/defender-lab-mode.ps1` now say "the NAT adapter" instead of "Network Adapter 2";
   (2) runbook 07's host check against the Splunk VM's NAT address is written with a placeholder
   instead of the address the owner used, because A21 says NAT addresses are not recorded.
+- 2026-12-26: owner lab report, sittings 0 and 2-9 (Phase 2b-2). The owner ran runbooks 01-11 step by
+  step with an advisor between 2026-11-14 and 2026-12-26; the values are in `docs/lab/versions.md`, the
+  corrections in the runbooks, the three field checks in `evidence/_fieldcheck/`, and the field names
+  they prove in `docs/lab/field-check.md`. All of it is owner report except what the sanitized exports
+  show. Techniques stay exactly as in D7.
+  Deviations, awaiting acceptance:
+  (1) D16: real-time protection comes back at every boot of the victim, so `S20-atomic-ready` does not
+  keep it off; lab mode is applied again at the start of every run (runbooks 09 and 11).
+  (2) Event 13: the three field checks wrote to `HKCU\Software\soclab-fieldcheck`, for which the pinned
+  Sysmon configuration logs no event 13. The exported event 13s are background activity: they prove the
+  field names, not the detection of a Run key write. Open for T1547.001 in Phase 3; runbooks 04 and 11
+  now use a value under the Run key and delete it afterwards.
+  (3) The victim had a third adapter (VMnet2, another lab), against A21's two adapters. The owner
+  removed it before the field checks.
+  (4) D12: the working snapshot `tmp-sitting1-net` was kept on Kali, the victim, Splunk and Wazuh; the
+  SIEM snapshots are named `siem-ready` in lower case; `before-soc-home-lab` no longer exists on the
+  Splunk VM; `S00-clean-os` and earlier victim snapshots still contain an old Wazuh agent.
+  (5) A25, runbook 10: the CD/DVD drives of the victim, Splunk and Elastic VMs still name an ISO image
+  instead of the physical drive; "Connect at power on" is off on all five VMs.
+  (6) `lab/elastic/docker-compose.yml`: the Kibana health check accepts any HTTP version (Kibana answers
+  over HTTP/2) and `es01` and `kibana` restart at boot; the file equals the one on the VM.
+  (7) Kali and the Elastic VM take their time from VMware Tools only, with NTP off.
+  (8) Work brought forward from Phase 4, by owner decision: `soclab check` compares every evidence file
+  with `evidence/MANIFEST.yaml` (listed, sha256, size limits). PNG and write-up checks stay in Phase 4.
+  (9) D18: the first real exports showed identifiers that the sanitizer missed after literal JSON escapes
+  (`\n`, `\t`, `\u00XX`) and two allowed names that it redacted by mistake. The left boundary of the
+  patterns was fixed, a second residue check now searches the output for identifiers collected from the
+  input, and more host, user and process GUID fields were added to `sanitize/policy.yaml`.
+  (10) Values the owner did not report are recorded as "not reported" (accepted by the owner on
+  2026-12-26) and are listed by name in `docs/phase-reports.md`.

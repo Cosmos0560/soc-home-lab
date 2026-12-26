@@ -20,11 +20,33 @@ wall time 1m 41s. **Phase 1: done.**
 
 ## Phase 2: lab runbooks and configuration templates
 
-### In progress - waiting for owner lab tasks
+### Phase 2b: owner lab tasks (sittings 0-9)
 
 Phase 2 is split (owner decision, 2026-11-11): Phase 2a (this session) built everything that needs
 no lab evidence; Phase 2b processes the owner's lab feedback and evidence and closes the phase.
-Phase 2 is **not done**. Resume in Phase 2b with the owner's reports from the sittings below.
+
+State on 2026-12-26: sittings 0-9 are done (owner report). The owner ran runbooks 01-11 step by step with
+an advisor, and gave the corrections that are now in the runbooks. The text of each sitting below is the
+plan as it was written; the values are in `docs/lab/versions.md`. The time each sitting took is not
+reported, except for sitting 1.
+
+Asked for below but not reported by the owner, and therefore open by name (the owner accepted "not
+reported" for closing the phase):
+- [ ] Sitting 1: the boot time of the Splunk and Elastic VMs with NAT disconnected (both boot and answer
+      over SSH; the time was not measured).
+- [ ] Sitting 2: the `Get-TimeZone` line of the victim.
+- [ ] Sitting 3: B1 (OpenSSH client installed, server absent); "hashes equal" for the transferred files
+      and the first host-key fingerprint match (also sittings 7 and 8); that `~/xfer/` is gone on each
+      SIEM VM.
+- [ ] Sitting 4: "equal" or "differ" for the clone check (step 1a); the Elastic VM's interface names; the
+      `vgs` free space; `sysctl vm.swappiness`; the `Prompt` line.
+- [ ] Sitting 6: whether the Splunk checksum matched; whether the seed file was gone; the results of the
+      "nothing is left" and "nothing else exists" checks; whether 10.6.2.5 was the newest release that day.
+- [ ] Sitting 7: the `data_stream.dataset` values in Discover (the field check shows only
+      `windows.sysmon_operational` and `system.security`); any channel that did not arrive.
+- [ ] Sitting 8: whether Defender quarantined anything during the atomics download.
+- [ ] Sitting 9: whether an export filter had to be widened.
+- [ ] Event 13 for a Run key write in a SIEM export (Phase 3, T1547.001).
 
 #### Owner's Phase 2 lab checklist, in execution order
 
@@ -59,7 +81,7 @@ Rules for every sitting:
 - On Kali, all lab work is done as the account `kali` (S1-4).
 - The Splunk VM's `ufw` rules are never widened (A15): Splunk Free has no login.
 
-**Sitting 0 - host only, 15 minutes (Phase 1 task, still open).** Write `.local/denylist.txt` on
+**Sitting 0 - host only, 15 minutes (Phase 1 task): done.** Write `.local/denylist.txt` on
 the host (host account names, your real name if it is not the public one, home Wi-Fi name, home
 LAN prefix, public IP), and add any VMware display name that contains an earlier course name
 (A18), the victim's current computer name and its login account name. Do not add 192.168.35.0/24:
@@ -80,21 +102,17 @@ troubleshooting (A15, A18, A19, A21, A24, A25; S1-1..S1-6).** Done, as reported 
 - [x] Kali: renamed to `kali`, lab account `kali` (S1-4), netexec 1.5.1, 6 GB kept (S1-5).
 - [x] Installer ISOs disconnected on the victim and on Kali.
 
-Still open from sitting 1, to confirm or do at the start of sitting 2:
-- [ ] Installer ISOs on the Splunk and Elastic VMs (runbook 10, section 4); say whether the
-      Wazuh VM had one.
-- [ ] Snapshots: Kali `K10-ready` (needs runbook 10 sections 1 and 3: UTC and the word list
-      copied as `kali`); working snapshots of the victim, the Wazuh VM and the Splunk VM.
-- [ ] "Display names confirmed" (runbook 01, section 3).
-- [ ] From the victim: `Test-NetConnection 10.10.56.30` on ports 8000 and 8089, both must be
-      `False` (runbook 07, section 7; the Splunk VM powered on).
-- [ ] The boot check for `optional: true` on the Splunk VM (runbook 01, section 4) and the
-      no-route check on the Linux VMs (runbook 01, section 5).
-- [ ] Bring back: the hardware compatibility of the victim, Splunk and Elastic VMs; the dates of
-      the `before-soc-home-lab`, `splunk-free-ready` and `base-os-installed` snapshots; Kali's
-      vCPU count.
+Open after sitting 1, answered on 2026-12-26 (values in `docs/lab/versions.md`):
+- [x] Installer ISOs: "Connect at power on" is off on all five VMs (the victim, Splunk and Elastic drives
+      still name an ISO image).
+- [x] Snapshots: Kali `K10-ready` taken; working snapshot `tmp-sitting1-net` kept on Kali, the victim,
+      Splunk and Wazuh.
+- [x] Display names confirmed.
+- [x] From the victim: ports 8000 and 8089 on the Splunk VM closed.
+- [x] The no-route check on the four Linux VMs; the Splunk and Elastic VMs boot with NAT disconnected.
+- [x] Hardware compatibility, pre-project snapshot dates and Kali's vCPU count.
 
-**Sitting 2 - victim part A, 2-2.5 h (Windows Update is the long part; A20, A24).** Runbook 03
+**Sitting 2 - victim part A, 2-2.5 h (Windows Update is the long part; A20, A24): done.** Runbook 03
 part A on the victim, in this order: time sync (host), rename to `win10-victim`, create
 `labadmin` and `labuser` and sign in as `labadmin` (check with `whoami`), only then remove the
 original account and profile, Windows Update in a NAT window while the VM still has its original
@@ -103,7 +121,7 @@ RAM, then RAM to exactly 6 GB (6144 MB) and 2-4 vCPU (sitting 1 already reported
 Start with the open items of sitting 1 above. Ends with: victim `S00-clean-os`. Bring back: the Windows
 build (runbook 03, step A8) and the `Get-TimeZone` line showing `UTC`.
 
-**Sitting 3 - victim part B and Sysmon, 1.5-2 h (A23).** Power on the Splunk VM for the file
+**Sitting 3 - victim part B and Sysmon, 1.5-2 h (A23): done.** Power on the Splunk VM for the file
 transfers (on VMnet10 and behind `ufw` since sitting 1; check `systemctl is-active ssh`; its lab
 user is `hasker`). Runbook 03 part B: B1 OpenSSH client present and no server (VERIFY), B2 move
 the two scripts in through `~/xfer/` (SHA-256 hashes equal on host and victim, `~/xfer/`
@@ -115,7 +133,7 @@ matched and whether the first `scp` host-key fingerprint matched; the full `net 
 Sysmon version; sysmon-modular commit, `sysmonconfig.xml` sha256 and licence name; whether
 `lsass` is in a ProcessAccess include; the SMB check result.
 
-**Sitting 4 - Elastic VM part 1, 1.5-2 h (A17, A22, A24).** Runbook 05 steps 1a-1f and 2-4:
+**Sitting 4 - Elastic VM part 1, 1.5-2 h (A17, A22, A24): done.** Runbook 05 steps 1a-1f and 2-4:
 verify the clone against the Splunk VM (machine-id, SSH host key fingerprints, MAC addresses, no
 old hostname in `/etc/hosts`, nothing under `/opt`, no `splunk` user or group, root LV size); the
 VMnet10 NIC with static 10.10.56.40 and the ping rows for .40; UTC and time sync confirmed; the
@@ -127,13 +145,13 @@ step 1a; the `df -h /` size line and the `vgs` free space; the ping rows for .40
 vm.swappiness`; the `Prompt` line; the Docker Engine version and any difference from Docker's
 current install page.
 
-**Sitting 5 - Elastic VM part 2, 1-1.5 h.** Runbook 05 steps 5-11: fill `.env` (VM only),
+**Sitting 5 - Elastic VM part 2, 1-1.5 h: done.** Runbook 05 steps 5-11: fill `.env` (VM only),
 `docker compose up -d`, health, bindings, memory lock, image digests, TLS check from the host
 browser, Kibana in UTC, Windows and System integration assets and prebuilt rules (NAT window),
 the Agent API key into your password manager. Ends with: Elastic working snapshot. Bring back:
 `STACK_VERSION`, both image digests, the `mlockall` result, the `ss` binding lines.
 
-**Sitting 6 - Splunk reinstall, then Wazuh, 2.5-3 h (A14, A15, A22).** Starts with the
+**Sitting 6 - Splunk reinstall, then Wazuh, 2.5-3 h (A14, A15, A22): done.** Starts with the
 Splunk reinstall, runbook 07 sections 2-11 on the Splunk VM (section 1 was done in sitting 1;
 check `sudo ufw status verbose` first): remove Splunk 9.3.0 and check that nothing is left;
 in a NAT window apply the 24.04 security updates, download the current Splunk Enterprise for
@@ -153,7 +171,7 @@ whether the checksum matched; "licence group: Free"; whether the seed file was g
 anything unexpected from the "nothing is left" and "nothing else exists" checks, by name only if
 the name is not private; `wazuh-control info` output. Never the admin password.
 
-**Sitting 7 - agents, 1.5-2 h (A16, A23).** Runbook 06 on the victim, one SIEM VM powered on at a
+**Sitting 7 - agents, 1.5-2 h (A16, A23): done.** Runbook 06 on the victim, one SIEM VM powered on at a
 time, which is also the transfer host for that agent's files: Wazuh agent (five localfile
 channels; `agent-localfile.xml` through `~/xfer/`), Splunk Universal Forwarder (first choose the
 version: its system requirements list Windows 10 and it is supported with the installed indexer
@@ -166,7 +184,7 @@ one-line reason for the forwarder version; the Elastic `data_stream.dataset` val
 Discover; any channel that did not arrive; "hashes equal" for every transferred file; that
 `~/xfer/` is gone on each SIEM VM.
 
-**Sitting 8 - Atomic Red Team and Defender lab mode, 1-1.5 h (A23, A24).** Runbook 09 on the
+**Sitting 8 - Atomic Red Team and Defender lab mode, 1-1.5 h (A23, A24): done.** Runbook 09 on the
 victim, in this order: Tamper Protection off (GUI), path exclusion for `C:\AtomicRedTeam`, then
 the NAT window (modules, atomics downloaded inside the excluded folder), NAT off, the lab-mode
 script carried in through `~/xfer/` from a powered-on SIEM VM, the script (real-time protection
@@ -176,7 +194,7 @@ Invoke-AtomicRedTeam and powershell-yaml versions, Defender `AMProductVersion` a
 during the atomics download even with the exclusion in place; whether real-time protection was
 still off after the revert.
 
-**Sitting 9 - field check, last, 1-1.5 h.** Runbook 11 sections 1 and 8, once per SIEM: revert
+**Sitting 9 - field check, last, 1-1.5 h: done.** Runbook 11 sections 1 and 8, once per SIEM: revert
 the victim to `S20-atomic-ready`, start only that SIEM's agent, run `whoami`, the `reg add` and
 one failed `runas`, export Sysmon 1, Sysmon 13 and Security 4625 for the window. `run.yaml` has
 no licence field (A14). No screenshot of the VMware window (A25; the field check needs no
@@ -199,9 +217,11 @@ VMs not reverted until the export is on the host. Bring back: `inbox/_fieldcheck
 - Accepted by the owner on 2026-11-14 (PLAN.md changelog): the adapter order as built
   (first adapter NAT, second VMnet10) against A21's numbering; the placeholder for the Splunk
   VM's NAT address in runbook 07, section 1.
-- Open until the owner says otherwise: if Splunk stays on 9.3.0, runbook 07 is rewritten to
-  document the existing install and the README Limitations state that the version is past end of
-  support (A14).
+- Closed in Phase 2b-2 (2026-12-26): Splunk was reinstalled as 10.6.2.5, so the 9.3.0 alternative of A14
+  no longer applies.
+- For Phase 3: the Wazuh passwords are rotated when the Wazuh `SIEM-ready` snapshot is retaken; event 13
+  for a Run key write must be shown in an export before T1547.001 relies on it; account lockout is off
+  on the victim, so event 4740 never occurs.
 - For the owner to note: with S1-5 the T1110.001 scenario is 20 GB of 32 GB (victim 6, SIEM 8,
   Kali 6); lower Kali to 4 GB if the host becomes slow. The other scenarios are 14 GB (PLAN.md
   D11).
