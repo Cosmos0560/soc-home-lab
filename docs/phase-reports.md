@@ -283,3 +283,22 @@ Deviations from PLAN.md: two, awaiting acceptance (PLAN.md changelog, 2026-11-14
 
 Both deviations were accepted by the owner on 2026-11-14 (PLAN.md D10 and changelog updated). Phase 2
 remains in progress.
+
+### Phase 2b-2 report, Phase 2 done (2026-12-26)
+
+Exit criteria (PLAN.md, Phase 2): the gate is green; the owner confirmed that runbooks 01-11 ran, with the
+corrections in the runbooks and the deviations in the changelog; `versions.md` is complete, with "not
+reported" accepted by the owner for missing values; the field checks of all three SIEMs are sanitized in
+`evidence/_fieldcheck/`. Nothing ran in the lab from this session; every lab fact is owner report.
+
+```
+Built: three sanitized field checks (Wazuh 17 events, Splunk 13, Elastic 18) with MANIFEST.yaml and docs/lab/field-check.md (the real field names per SIEM); sanitizer fixes found on the first real exports (identifiers after literal JSON escapes, two allowed names redacted by mistake, a second residue check built from the input's own identifiers, more host, user and process GUID fields); an evidence step in `soclab check` (listed, sha256, size limits; brought forward from Phase 4); versions.md filled for sittings 2-9; the Elastic compose template equal to the file on the VM; runbooks 00-11 corrected from the owner's report; sitting checklist closed
+Tests added: 139 (952 -> 1091 in the full suite): sanitizer, hygiene and policy 112, field-check evidence 10, evidence manifest and limits 14, compose template 3
+Real coverage: 99.94% (full gate on commit 347277b, Windows 3.13.14 and WSL 3.14.4, 1091 passed on both)
+Known gaps: no SIEM export proves Sysmon event 13 for a Run key write (the field checks used a key that the Sysmon configuration does not log; open for T1547.001 in Phase 3); the values the owner did not report are listed by name under "Phase 2b: owner lab tasks"; commands that the owner described in words are written by Claude and were not run in that form (07: the port loop and the user-prefs.conf path and setting name; 04 and 06: the checks for an older Sysmon or Wazuh agent and the forwarder password reset; 05: the ufw and NTP commands; 10: the NTP command); the Wazuh field check ran in an elevated window, the other two did not; S00-clean-os and earlier victim snapshots still contain an old Wazuh agent; the Wazuh passwords are rotated in Phase 3; account lockout is off on the victim, so event 4740 never occurs; `src/soclab/__main__.py` 0% (subprocess only); VERIFY markers per runbook: 00 0, 01 1, 02 0, 03 3, 04 1, 05 4, 06 2, 07 8, 08 5, 09 2, 10 2, 11 1 = 29, down from 50, plus one inside a paragraph of 11 (alerts index)
+Deviations from PLAN.md: ten, awaiting acceptance (PLAN.md changelog, 2026-12-26): lab mode applied again at every run (D16); event 13 not proven for a Run key; a third victim adapter, removed before the field checks; tmp-sitting1-net kept, siem-ready in lower case, before-soc-home-lab gone on the Splunk VM; three CD/DVD drives still name an ISO image, not connected; two compose changes; NTP off on Kali and the Elastic VM; the evidence check brought forward from Phase 4; the sanitizer changes to D18; values recorded as "not reported"
+```
+
+Redactions per SIEM (type and count): Wazuh: dropped_field 17, process_guid 96, sid 4. Splunk:
+process_guid 83, profile_path 12, sid 3. Elastic: dropped_field 90, ip 54, process_guid 62,
+profile_path 8, sid 29. The three `run.yaml` files: none.

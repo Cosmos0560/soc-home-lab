@@ -2,7 +2,7 @@
 
 Status: approved by the owner on 2026-11-11; owner amendments A1-A12 accepted on 2026-11-11 and
 A13-A25 on 2026-11-12 (they replace the A13-A19 of 2026-11-11, see the changelog).
-Phase 1 done. Phase 2 in progress (split into 2a and 2b, see Phase 2).
+Phases 1 and 2 done (Phase 2 on 2026-12-26; its ten 2b-2 deviations await acceptance).
 
 A detection-as-code repository for SOC L1 hiring managers. For each technique: one attack (an
 Atomic Red Team test, or one documented Kali procedure) -> one Sigma rule (sometimes two) ->
