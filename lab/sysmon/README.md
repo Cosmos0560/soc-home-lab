@@ -19,7 +19,7 @@ configuration is only linked and attributed. Installation steps: `docs/lab/04-sy
 
 | Event ID | Name | Used by |
 |---|---|---|
-| 1 | Process creation | T1059.001, T1136.001, T1053.005, T1003.001, T1070.001 |
+| 1 | Process creation | T1059.001, T1136.001, T1053.005, T1003.001, T1685.005 |
 | 3 | Network connection | context in write-ups |
 | 10 | Process access | T1003.001 (access to `lsass.exe`) |
 | 11 | File create | context (for example the LSASS dump file) |

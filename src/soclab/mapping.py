@@ -88,7 +88,7 @@ class Technique:
     sigma: tuple[str, ...]
     wazuh: tuple[int, ...]
     runs: dict[Siem, SiemRun]
-    writeup: str
+    writeup: str | None  # None as long as every outcome is `not-run` (PLAN.md D8, P3-5)
 
 
 @dataclass(frozen=True, slots=True)
@@ -247,15 +247,14 @@ class _Reader:
         sigma = self.text_list(table["sigma"], f"{where}.sigma")
         wazuh = self.wazuh_ids(table["wazuh"], f"{where}.wazuh")
         runs = self.runs(table["runs"], f"{where}.runs", technique)
-        writeup = self.text(table["writeup"], f"{where}.writeup")
+        writeup = self.optional_text(table["writeup"], f"{where}.writeup")
         if (
-            key is None
-            or technique is None
-            or name is None
-            or procedure is None
-            or runs is None
-            or writeup is None
+            table["writeup"] is None
+            and runs is not None
+            and any(run.outcome is not Outcome.NOT_RUN for run in runs.values())
         ):
+            self.problem(f"{where}.writeup", "required as soon as one outcome is not `not-run`")
+        if key is None or technique is None or name is None or procedure is None or runs is None:
             return None
         return Technique(key, technique, name, tactics, procedure, sigma, wazuh, runs, writeup)
 
@@ -349,11 +348,12 @@ def cross_check(mapping: LabMapping, root: Path, path: str = MAPPING_PATH) -> li
     seen: dict[str, set[str]] = {"key": set(), "technique": set(), "sigma": set(), "writeup": set()}
     seen_wazuh: set[int] = set()
     for entry in mapping.techniques:
+        writeup = () if entry.writeup is None else (entry.writeup,)
         for kind, values in (
             ("key", (entry.key,)),
             ("technique", (entry.technique,)),
             ("sigma", entry.sigma),
-            ("writeup", (entry.writeup,)),
+            ("writeup", writeup),
         ):
             for value in values:
                 if value in seen[kind]:
@@ -363,7 +363,7 @@ def cross_check(mapping: LabMapping, root: Path, path: str = MAPPING_PATH) -> li
             if rule_id in seen_wazuh:
                 problem(f"{entry.key}: Wazuh rule {rule_id} is used by more than one entry")
             seen_wazuh.add(rule_id)
-        referenced = [entry.procedure.runbook, *entry.sigma, entry.writeup]
+        referenced = [entry.procedure.runbook, *entry.sigma, *writeup]
         referenced += [run.evidence for run in entry.runs.values() if run.evidence is not None]
         for relative in referenced:
             if not _inside(root, relative).exists():

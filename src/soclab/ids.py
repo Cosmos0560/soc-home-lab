@@ -16,7 +16,9 @@ WAZUH_ID_MIN = 100100
 WAZUH_ID_MAX = 100199
 
 # Enterprise ATT&CK tactic short names. The owner confirms them against the ATT&CK version the
-# mapping names (PLAN.md D25, Phase 6); a change there is a change here.
+# mapping names (PLAN.md D25, Phase 6); a change there is a change here. `stealth` and
+# `defense-impairment` replace `defense-evasion`, as in the pinned atomics index (P3-2): keeping the
+# old name would let an outdated tag pass.
 ENTERPRISE_TACTICS = frozenset(
     {
         "reconnaissance",
@@ -25,7 +27,8 @@ ENTERPRISE_TACTICS = frozenset(
         "execution",
         "persistence",
         "privilege-escalation",
-        "defense-evasion",
+        "stealth",
+        "defense-impairment",
         "credential-access",
         "discovery",
         "lateral-movement",

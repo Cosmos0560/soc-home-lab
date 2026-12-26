@@ -50,6 +50,8 @@ def test_steps_are_the_seven_gate_steps_in_order() -> None:
         "check",
         "--fail-on-error",
         "--fail-on-issues",
+        "--validation-config",
+        "rules/sigma-validation.yml",
         "rules/sigma",
     )
     assert steps[5].argv == ("py", "-m", "soclab", "check")

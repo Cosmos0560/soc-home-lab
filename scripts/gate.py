@@ -30,6 +30,8 @@ from typing import IO, TextIO, cast
 ROOT = Path(__file__).resolve().parent.parent
 COVERAGE_FLOOR = 85
 SIGMA_RULES = "rules/sigma"
+# Every validator except the two that download ATT&CK and D3FEND data (PLAN.md D21).
+SIGMA_VALIDATION = "rules/sigma-validation.yml"
 NEWLINES = chr(13) + chr(10)  # trailing CR and LF are stripped from each streamed line
 
 
@@ -86,6 +88,8 @@ def build_steps(python: str, *, full: bool, durations: int = 0) -> list[Step]:
                 "check",
                 "--fail-on-error",
                 "--fail-on-issues",
+                "--validation-config",
+                SIGMA_VALIDATION,
                 SIGMA_RULES,
             ),
         ),

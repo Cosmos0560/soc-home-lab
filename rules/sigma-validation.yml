@@ -1,0 +1,9 @@
+# Validators of `sigma check` in the gate (PLAN.md D21): all of them, except the two that download
+# data. `attacktag` fetches ATT&CK from github.com and `d3_fendtag` fetches D3FEND from
+# d3fend.mitre.org as soon as a rule has tags; the gate works offline (network rule: PyPI only).
+# `python -m soclab check` checks the `attack.*` tags instead (src/soclab/sigma_rules.py).
+# This file is outside rules/sigma/ so that `sigma check` does not read it as a rule.
+validators:
+  - all
+  - -attacktag
+  - -d3_fendtag

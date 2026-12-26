@@ -71,7 +71,8 @@ def _materialise(root: Path, document: dict[str, Any]) -> None:
     (root / "mapping").mkdir(parents=True, exist_ok=True)
     (root / MAPPING_PATH).write_text(yaml.safe_dump(document), encoding="utf-8")
     for entry in document["techniques"]:
-        paths = [entry["procedure"]["runbook"], *entry["sigma"], entry["writeup"]]
+        paths = [entry["procedure"]["runbook"], *entry["sigma"]]
+        paths += [entry["writeup"]] if entry["writeup"] else []
         paths += [run["evidence"] for run in entry["runs"].values() if run["evidence"]]
         for relative in paths:
             target = root / relative
@@ -152,7 +153,7 @@ def test_the_empty_phase_one_mapping_is_valid() -> None:
         (_document(_entry(wazuh=[1])), "100100-100199"),
         (_document(_entry(wazuh=[True])), "100100-100199"),
         (_document(_entry(wazuh=100120)), "wazuh: must be a list"),
-        (_document(_entry(writeup=None)), "writeup: must be a non-empty string"),
+        (_document(_entry(writeup="")), "writeup: must be a non-empty string"),
         (_document(_entry(runs={"wazuh": _run(), "splunk": _run()})), "missing key `elastic`"),
         (_document(_entry(runs="x")), "runs: must be a mapping"),
     ],
@@ -225,6 +226,26 @@ def _runs(**wazuh: Any) -> dict[str, Any]:
 def test_outcome_rules(runs: dict[str, Any], fragment: str) -> None:
     messages = _messages(_document(_entry(runs=runs)))
     assert any(fragment in message for message in messages), messages
+
+
+def test_the_writeup_may_be_missing_only_while_nothing_has_run(tmp_path: Path) -> None:
+    document = _document(_entry(writeup=None))
+    mapping, findings = parse_mapping(yaml.safe_dump(document))
+    assert findings == []
+    assert mapping is not None
+    assert mapping.techniques[0].writeup is None
+    _materialise(tmp_path, document)
+    assert check_mapping(tmp_path) == []
+    for outcome in ("detected", "unsupported"):
+        extra = (
+            {"evidence": "e/", "run_id": "R-T1059.001-wazuh-20261201T1430Z"}
+            if outcome == "detected"
+            else {}
+        )
+        messages = _messages(_document(_entry(writeup=None, runs=_runs(outcome=outcome, **extra))))
+        assert messages == [
+            "techniques[0].writeup: required as soon as one outcome is not `not-run`"
+        ]
 
 
 def test_invalid_yaml_is_one_finding_with_a_line() -> None:

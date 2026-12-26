@@ -3,6 +3,7 @@
 Status: approved by the owner on 2026-11-11; owner amendments A1-A12 accepted on 2026-11-11 and
 A13-A25 on 2026-11-12 (they replace the A13-A19 of 2026-11-11, see the changelog).
 Phases 1 and 2 done (Phase 2 on 2026-12-26; its ten 2b-2 deviations accepted by the owner the same day).
+Phase 3 in progress since 2026-12-26; its owner decisions P3-1 to P3-6 are marked in the text below.
 
 A detection-as-code repository for SOC L1 hiring managers. For each technique: one attack (an
 Atomic Red Team test, or one documented Kali procedure) -> one Sigma rule (sometimes two) ->
@@ -102,6 +103,13 @@ Decision: the Elastic conversions target **Lucene** (`LuceneBackend`, `-t lucene
 lists it, the Elastic Security rule export (`siem_rule_ndjson`) so the owner can import the rules
 instead of retyping them. Brute-force thresholds, which Lucene cannot express, are configured as
 an Elastic Security threshold rule documented in the write-up and recorded as a manual step.
+(P3-4) The `siem_rule_ndjson` export is finished in code, because a processing pipeline cannot reach
+these fields: `python -m soclab convert` sets `enabled: false`, the licence MIT, the index pattern
+`logs-*`, and a look-back that is longer than the interval (the backend writes the same value for
+both, so an event that arrives late is never searched). It leaves the `threat` block empty: the
+backend fills it from ATT&CK data that it downloads from github.com, which the network rule forbids
+and which would make the output depend on a cache. The ATT&CK ID stays in the rule's tags. The drift
+check (D9) covers the finished file.
 Reason: Lucene is the backend's primary, documented target in 2.1.1; Elastic Security custom
 query rules and Kibana Discover both accept it, so the same text is both the hunt query and the
 alert. It is the most mature output and the one a hiring manager can paste into Kibana.
@@ -164,7 +172,7 @@ converted queries (breaks the drift test and the single source of truth).
 | 4 | T1547.001 Registry Run Keys / Startup Folder | Persistence, Privilege Escalation | Victim | Atomic T1547.001 | Yes |
 | 5 | T1053.005 Scheduled Task | Execution, Persistence, Privilege Escalation | Victim | Atomic T1053.005 | Yes |
 | 6 | T1003.001 OS Credential Dumping: LSASS Memory | Credential Access | Victim | Atomic T1003.001 | Yes, for the comsvcs.dll test |
-| 7 | T1070.001 Indicator Removal: Clear Windows Event Logs | Defense Evasion | Victim | Atomic T1070.001 | Yes |
+| 7 | T1685.005 Disable or Modify Tools: Clear Windows Event Logs (T1070.001 before, P3-1) | Defense Impairment | Victim | Atomic T1685.005 | Yes |
 
 Why each (interview angle):
 1. T1110.001: the most common L1 alert ("many failed logons"). Teaches event 4625, logon types
@@ -197,13 +205,14 @@ Why each (interview angle):
    (process access to lsass.exe) plus `rundll32 comsvcs.dll MiniDump`. Chosen test: the
    comsvcs.dll test (built-ins only); ProcDump-based tests are excluded (download). Also run once
    with Defender on, to record prevention (D16).
-7. T1070.001: the required log-tampering technique. Security 1102 and System 104 plus
+7. T1685.005 (P3-1: it was T1070.001 in older ATT&CK versions; the pinned atomics commit and
+   attack.mitre.org have the new ID; same technique): the required log-tampering technique. Security 1102 and System 104 plus
    `wevtutil cl`. Interesting for the write-up because the events shipped before the clear are
    still in the SIEM: "what does the SIEM still know after the attacker wiped the host".
    Chosen test: the `wevtutil cl` test (built-ins only). (A6) That test clears only the log
    named in its input argument, so one run invokes it twice through `-InputArgs`: once for
    Security (1102) and once for System (104), so both rules can match. The exact argument name
-   comes from the owner's `-ShowDetailsBrief` output in Phase 3, never from memory.
+   comes from the test's YAML file at the pinned commit, never from memory: it is `log_name`.
 
 Test names above are descriptions. The exact test numbers, names and `auto_generated_guid`s are
 taken in Phase 3 from the owner's `Invoke-AtomicTest <T> -ShowDetailsBrief` output on the pinned
@@ -243,6 +252,10 @@ techniques:
       elastic: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
     writeup: docs/incidents/t1110-001-smb-password-guessing.md
 ```
+
+(P3-5) `writeup` is `null` as long as all three outcomes are `not-run`, and a path to an existing file
+as soon as one of them is anything else. The write-ups are written in Phases 4 and 5 from real
+evidence; an empty stub in Phase 3 would look like one.
 
 Reason: one file links rule -> ATT&CK -> procedure -> evidence -> write-up, and everything else
 (Navigator layer, README parity matrix, write-up detection tables) is generated from or checked
@@ -476,8 +489,8 @@ SIEM detection is never exercised); uninstalling or permanently disabling Defend
 
 Decision: during the victim's NAT window: install `invoke-atomicredteam` and `powershell-yaml`
 from the PowerShell Gallery, download the atomics folder at a specific commit of
-`redcanaryco/atomic-red-team` (recorded in the mapping, D8), run `-GetPrereqs` for the chosen
-tests, then disconnect NAT and take `S20-atomic-ready`. Runs use `-TestGuids <guid>` (never test
+`redcanaryco/atomic-red-team` (recorded in the mapping, D8), then disconnect NAT and take
+`S20-atomic-ready`. (P3-3) `-GetPrereqs` is not used: none of the chosen tests has a dependency. Runs use `-TestGuids <guid>` (never test
 numbers, which shift), `-ExecutionLogPath` into a run folder, then `-Cleanup`. All seven
 procedures run offline. Only the owner runs these, only inside the victim.
 Reason: pinning the atomics commit and selecting by GUID make the run reproducible; the execution
@@ -542,7 +555,7 @@ Decision:
   `ANONYMOUS LOGON`, `-`, `<host>$`, and, Phase 2a deviation 1, accepted: `NT AUTHORITY`,
   `NT SERVICE`, `BUILTIN`, `WORKGROUP`, `Window Manager`, `Font Driver Host`, `DWM-<n>`,
   `UMFD-<n>`); the list lives in `sanitize/policy.yaml`. (A7) The user that T1136.001 creates is the Atomic test's
-  default user name, added to the allowlist in Phase 3 from the `-ShowDetailsBrief` output.
+  default user name, `T1136.001_CMD`, added to the allowlist in Phase 3.
 - Screenshots: PNG only. The sanitizer drops every chunk except `IHDR`, `PLTE`, `IDAT`, `IEND`,
   `tRNS`, `gAMA`, `cHRM`, `sRGB`, `pHYs` (so no `tEXt`, `zTXt`, `iTXt`, `eXIf`, `tIME`) using the
   standard library, and the check refuses any PNG with other chunks. Redaction of pixels is the
@@ -603,7 +616,10 @@ Decision: `scripts/gate.py`, adapted from secret-scanner's gate (same structure,
 4. `mypy --platform win32`
 5. `sigma check rules/sigma` with issues treated as failures (the exact sigma-cli 3.1.0 flags are
    confirmed from `sigma check --help` in Phase 1; the `sigma` executable is resolved next to the
-   gate's interpreter, never from PATH)
+   gate's interpreter, never from PATH). (Phase 3) It runs with `rules/sigma-validation.yml`: every
+   validator except `attacktag` and `d3_fendtag`, which download ATT&CK and D3FEND data as soon as a
+   rule has tags. `python -m soclab check` checks the `attack.*` tags instead: a known tactic or a
+   technique ID, and the same technique and tactics as the mapping entry that owns the rule
 6. `python -m soclab check` (D8 cross-references, D9 drift, Wazuh structure, write-ups, Navigator
    drift, evidence, hygiene, denylist; since Phase 2a, deviation 8, accepted: runbook lint, `lab/`
    template checks including the victim script guards, the word list and `run.yaml.example`,
@@ -671,7 +687,8 @@ Decision: `python -m soclab navigator` writes `navigator/soc-home-lab.layer.json
 number of SIEMs with `detected` (0-3), colour gradient red (0) to green (3), comment with the
 per-SIEM outcomes, metadata linking the write-up path. A drift check compares the committed
 layer to a fresh generation. ATT&CK IDs are checked for form (`^T\d{4}(\.\d{3})?$`) and
-tactics against the fixed list of Enterprise tactic short names; the owner confirms the ATT&CK
+tactics against the fixed list of Enterprise tactic short names ((P3-2) `stealth` and
+`defense-impairment` replace `defense-evasion`, as in the pinned atomics index); the owner confirms the ATT&CK
 version and that the layer loads in Navigator (Phase 6).
 Reason: a one-glance coverage picture that cannot disagree with the mapping.
 Rejected: a hand-made layer (drifts); bundling ATT&CK STIX data (large; fetching it is outside
@@ -1029,8 +1046,8 @@ Scope:
     (Security 4698);
   - `t1003_001_lsass_access.yml` (process access) and `t1003_001_comsvcs_minidump.yml` (process
     creation);
-  - `t1070_001_security_log_cleared.yml` (Security 1102), `t1070_001_system_log_cleared.yml`
-    (System 104) and `t1070_001_wevtutil_clear.yml` (process creation).
+  - `t1685_005_security_log_cleared.yml` (Security 1102), `t1685_005_system_log_cleared.yml`
+    (System 104) and `t1685_005_wevtutil_clear.yml` (process creation).
   If a rule is adapted from SigmaHQ (that source is fetched by the owner, not Claude), D24
   applies.
 - `pipelines/*-lab.yml` fixed against `evidence/_fieldcheck/` (D6).
@@ -1041,10 +1058,10 @@ Scope:
   force rule uses `frequency`, `timeframe` and `same_field` on the source address.
 - Mapping entries for all seven techniques with outcomes `not-run`; procedure runbooks
   `docs/lab/procedures/<technique>.md` with the exact commands and the Atomic GUIDs from the
-  owner's `-ShowDetailsBrief` output. (A6) The T1070.001 procedure invokes the chosen test twice
-  through `-InputArgs` (Security, then System), with the argument name from that output. (A7)
-  The T1136.001 procedure uses the Atomic default user name and password; that user name is
-  added to the lab allowlist from that output.
+  owner's `-ShowDetailsBrief` output. (A6) The T1685.005 procedure invokes the chosen test twice
+  through `-InputArgs` (`log_name` = Security, then System). (A7)
+  The T1136.001 procedure uses the Atomic default user name and password; that user name
+  (`T1136.001_CMD`) is added to the lab allowlist.
 - `docs/incidents/TEMPLATE.md`.
 Tests: drift (regenerate equals committed; manifest version mismatch fails; a changed rule without
 regeneration fails); `unsupported` is recorded, not raised; Sigma metadata checks (missing tag,
@@ -1053,14 +1070,12 @@ of range, duplicate ID, missing `<mitre>`, rule not in mapping, mapping ID not i
 mapping cross-references (missing file, file referenced twice, unknown tactic, bad GUID); field
 presence (every field in each converted query exists in that SIEM's field-check sample).
 Owner lab tasks:
-- [ ] Victim (NAT window, from `S10-telemetry`): `Invoke-AtomicTest <T> -ShowDetailsBrief` for
-      T1059.001, T1136.001, T1547.001, T1053.005, T1003.001, T1070.001; save the output on the
-      victim, move it to the host through the `~/xfer/` route (D18, A23) into
-      `inbox/atomics/showdetails.txt`; record the atomics commit; `-GetPrereqs` for the chosen
-      GUIDs; retake `S20-atomic-ready`.
-- [ ] Wazuh manager: paste the IDs and groups of the stock rules for Sysmon events 1, 10, 13 and
-      Security 4625, 4720, 4698, 1102, System 104 (command given in `08-wazuh.md`) into
-      `inbox/wazuh/stock-rule-ids.txt`.
+- [x] Victim, from `S20-atomic-ready`, NAT disconnected: `Invoke-AtomicTest <T> -ShowDetailsBrief` for
+      T1059.001, T1136.001, T1547.001, T1053.005, T1003.001, T1685.005, saved as
+      `inbox/atomics/showdetails.txt` (route: D18, A23). (P3-3) No `-GetPrereqs`, no NAT window and no
+      new `S20-atomic-ready`: none of the chosen tests has a dependency.
+- [x] Wazuh manager: the stock rules for the events of this project in `inbox/wazuh/` (command in
+      `08-wazuh.md`).
 - [ ] After Claude commits the content: copy `soc_lab_rules.xml` to the manager, run
       `wazuh-analysisd -t`, restart, paste the result; install the Splunk app; import or create
       the Elastic rules (and the T1110 threshold rule as written in its procedure).
@@ -1113,7 +1128,7 @@ Deviations from PLAN.md: <list or "none">
 
 ### Phase 5: evidence and write-ups, part B (network, credential access, tampering)
 
-Techniques: T1110.001 (Kali), T1003.001 (plus the Defender-on run), T1070.001.
+Techniques: T1110.001 (Kali), T1003.001 (plus the Defender-on run), T1685.005.
 Scope: sanitize, mapping outcomes, three write-ups; the brute-force write-up covers the
 threshold logic per SIEM (Splunk correlation, Elastic threshold rule, Wazuh frequency) and which
 was generated from Sigma and which was manual; the log-clearing write-up says what each SIEM
@@ -1129,7 +1144,7 @@ Owner lab tasks (9 runs + 1 Defender-on run):
       `run.yaml`; per SIEM.
 - [ ] T1003.001: per SIEM, then once more on any one SIEM from a Defender-on state (procedure
       gives the steps); export Defender Operational events too.
-- [ ] T1070.001: per SIEM; export what the SIEM holds for the run window before and after the
+- [ ] T1685.005: per SIEM; export what the SIEM holds for the run window before and after the
       clear.
 - [ ] Re-run any Phase 3-5 technique whose rule was tuned (both runs are recorded).
 Exit criteria: gate green; all 21 SIEM cells have an outcome from a real run (or `unsupported`
@@ -1343,3 +1358,15 @@ Deviations from PLAN.md: <list or "none">
   (10) Values the owner did not report are recorded as "not reported" (accepted by the owner on
   2026-12-26) and are listed by name in `docs/phase-reports.md`. The owner supplied some of them from
   their notes when accepting the deviations; those are recorded in `docs/lab/versions.md`.
+- 2026-12-26: Phase 3 started; owner decisions P3-1 to P3-6, written into the decisions they change.
+  P3-1: T1070.001 is now T1685.005 ("Disable or Modify Tools: Clear Windows Event Logs"): the pinned
+  atomics commit has no T1070.001 folder and attack.mitre.org has the same new ID; technique,
+  procedure and the number of techniques (7) do not change (D7, Phases 3 and 5). Older entries of this
+  changelog keep the old ID. P3-2: tactic list (D25): `stealth` and `defense-impairment` added;
+  `defense-evasion` removed, because the pinned atomics index no longer uses it, no mapping entry needs
+  it, and keeping it would let an outdated tag pass; the owner confirms the exact ATT&CK version in
+  Phase 6. P3-3: no `-GetPrereqs`, no NAT window and no new `S20-atomic-ready` in Phase 3; the
+  show-details step ran from `S20-atomic-ready` (D17, Phase 3 checklist). P3-4: the Elastic rule export
+  is finished in code, without a `threat` block (D4). P3-5: `writeup: null` while all outcomes are
+  `not-run` (D8). P3-6: runbook 11 builds the Elastic `query.json` from the committed `.lucene` file with
+  a standard-library Python script instead of typing the query.

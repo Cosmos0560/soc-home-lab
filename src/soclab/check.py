@@ -15,6 +15,7 @@ from soclab.mapping import check_mapping
 from soclab.policy import check_policy
 from soclab.repo import checked_files
 from soclab.runbooks import check_runbooks
+from soclab.sigma_rules import check_sigma_rules
 
 MAX_FILE_BYTES = 16 * 1024 * 1024
 
@@ -41,6 +42,7 @@ def check_hygiene(root: Path) -> list[Finding]:
 CHECKS: tuple[tuple[str, Callable[[Path], list[Finding]]], ...] = (
     ("hygiene", check_hygiene),
     ("mapping", check_mapping),
+    ("sigma rules", check_sigma_rules),
     ("runbooks", check_runbooks),
     ("lab templates", check_lab_templates),
     ("sanitize policy", check_policy),

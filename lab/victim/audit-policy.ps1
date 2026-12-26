@@ -7,7 +7,7 @@
 #   Other Object Access Events  -> 4698 (T1053.005)
 #   Process Creation            -> 4688, with the command line
 #   Audit Policy Change         -> 4719 (changes to this policy are themselves visible)
-# Security 1102 (log cleared, T1070.001) is written regardless of the audit policy.
+# Security 1102 (log cleared, T1685.005) is written regardless of the audit policy.
 #
 # VERIFY: subcategory names are those printed by `auditpol /list /subcategory:*` on an
 # English-language Windows 10; on another display language, use the names that command prints.

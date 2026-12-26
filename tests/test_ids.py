@@ -72,4 +72,10 @@ def test_run_ids_name_their_technique_and_siem() -> None:
 def test_tactics_are_the_enterprise_short_names() -> None:
     assert "credential-access" in ids.ENTERPRISE_TACTICS
     assert "Credential Access" not in ids.ENTERPRISE_TACTICS
-    assert len(ids.ENTERPRISE_TACTICS) == 14
+    assert len(ids.ENTERPRISE_TACTICS) == 15
+
+
+def test_the_tactic_list_follows_the_newer_attack_version() -> None:
+    """PLAN.md D25, P3-2: two names replace `defense-evasion`."""
+    assert {"stealth", "defense-impairment"} <= ids.ENTERPRISE_TACTICS
+    assert "defense-evasion" not in ids.ENTERPRISE_TACTICS
