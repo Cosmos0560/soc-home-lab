@@ -404,3 +404,53 @@ All eight deviations were accepted by the owner on 2026-12-26 (PLAN.md status li
 The owner also corrected the shutdown of the Elastic VM before a snapshot: `sudo poweroff` only, without
 `docker compose stop`, so that the containers start by themselves at the next boot (runbooks 05 and 12).
 The report above is kept as it was written.
+
+### Phase 3 report, Phase 3 done (2026-12-27)
+
+Exit criteria (PLAN.md, Phase 3): the gate is green; the Wazuh manager accepts the 13 rules; the Splunk app
+and the Elastic rules are installed; the T1136.001 smoke run is exported from all three SIEMs. This session
+changed documentation only. The lab facts are owner report; the smoke-run counts were also confirmed from
+the exports.
+
+```
+Built: 13 Sigma rules, conversions (25 converted, 1 unsupported), 13 Wazuh rules, mapping for 7 techniques; all of it installed in the three SIEMs, siem-ready snapshots retaken, T1136.001 smoke run exported from Wazuh, Splunk and Elastic; runbooks 11 and 12, the T1110.001 procedure and versions.md corrected from the owner's report
+Tests added: 0 in this session, 290 in Phase 3 (1091 -> 1381 in the full suite; drift, Sigma metadata, Wazuh structure, mapping, field presence)
+Real coverage: 99.93% (full gate on commit 323c22f, Windows 3.13.14 and WSL 3.14.4, 1381 passed on both)
+Known gaps: LSASS rule 100160 and the Splunk search "LSASS Process Opened with Memory Read Rights" also match the Wazuh agent itself (tuned at the start of Phase 5, before T1003.001 runs); the smoke run is exported but not yet committed as evidence, so every outcome in the mapping is still not-run; three stock Wazuh files (0330, 0910, 0999) that refer to the same parents are not checked: they are copied from the Wazuh VM into inbox/wazuh/ruleset/ during the Wazuh batch of Phase 4, and runbook 12 section 2 is corrected then; two code findings for Phase 4, not fixed (below); 6 of the 12 unproven field entries stay open even after this evidence (below); T1110.001 in Elastic is a threshold rule made by hand, enabled but not yet tested by a run
+Deviations from PLAN.md: one new, accepted by the owner: D12, the victim was not reverted to S20-atomic-ready between the Wazuh and the Splunk smoke run (its run.yaml says so); the eight of Phase 3a were accepted on 2026-12-26
+```
+
+**Smoke run T1136.001**, `detected` in all three SIEMs. The exports (without the PNG files) were sanitized
+in a temporary directory outside the repository, which is deleted; `inbox/` and `evidence/` are unchanged.
+
+| SIEM | Confirmed from the exports | Events | Alerts | Redactions in events | Redactions in alerts |
+|---|---|---|---|---|---|
+| Wazuh | 100130 once, 100131 twice | 28 | 12 (9 from stock rules) | dropped_field 28, name 22, process_guid 68, profile_path 12, sid 72 | dropped_field 12, name 12, process_guid 18, profile_path 6, sid 28 |
+| Splunk | one event 4720, two process events | 44 | 3 | name 29, process_guid 65, profile_path 12, sid 161 | name 8, process_guid 22, profile_path 8, sid 7 |
+| Elastic | one alert and two alerts; 3 different pairs of rule and event, no duplicate | 3 | 3 | dropped_field 15, ip 9, process_guid 12, profile_path 4, sid 6 | dropped_field 15, ip 9, process_guid 12, profile_path 4, sid 6 |
+
+The three `run.yaml` files: no redaction. The LSASS matches lie outside the export windows, so they are
+owner report and could not be confirmed from these files.
+
+**Input for Phase 4: entries of `pipelines/unproven-fields.yaml` that these events would prove** (the Wazuh
+and Splunk exports hold one Sysmon 10 event each; its target is not lsass.exe, so it proves the field names
+only):
+
+- Splunk, Sysmon 10, `t1003_001_lsass_access`: `SourceImage`, `TargetImage`, `GrantedAccess`.
+- Wazuh, Sysmon 10, rule 100160: `data.win.eventdata.sourceImage`, `data.win.eventdata.targetImage`,
+  `data.win.eventdata.grantedAccess`.
+- Still open: the three Sysmon 10 entries of Elastic (its export holds only the three events that the rules
+  matched) and the three entries for the System log (event 104) in Splunk and Elastic.
+
+The check reads only `evidence/_fieldcheck/` today (`EVIDENCE` in `src/soclab/fields.py`), so evidence of a
+technique proves nothing until it reads that too.
+
+**Input for Phase 4: two findings in the code, not fixed in this session:**
+
+1. `src/soclab/fields.py`, `Proof.__init__`: it unwraps `record["result"]` as if it were the wrapper of a
+   Splunk export. Six of the 44 Splunk events have a plain text field with the name `result`, so the
+   function would stop with an `AttributeError` when it reads them.
+2. `src/soclab/sanitize.py`, `Redactor.discover`: events 4728 and 4732 hold a group name in
+   `TargetUserName` (`None` and `Users`), and the function registers it as a user name. It is then replaced
+   everywhere: `C:\Users\` in the current directory of a process becomes `C:\REDACTED_USER_<n>\`. Seen in
+   Wazuh and in Splunk. Nothing leaks, but the evidence is harder to read.
