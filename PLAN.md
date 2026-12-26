@@ -2,7 +2,7 @@
 
 Status: approved by the owner on 2026-11-11; owner amendments A1-A12 accepted on 2026-11-11 and
 A13-A25 on 2026-11-12 (they replace the A13-A19 of 2026-11-11, see the changelog).
-Phases 1 and 2 done (Phase 2 on 2026-12-26; its ten 2b-2 deviations await acceptance).
+Phases 1 and 2 done (Phase 2 on 2026-12-26; its ten 2b-2 deviations accepted by the owner the same day).
 
 A detection-as-code repository for SOC L1 hiring managers. For each technique: one attack (an
 Atomic Red Team test, or one documented Kali procedure) -> one Sigma rule (sometimes two) ->
@@ -462,7 +462,7 @@ NAT disconnected, then real-time protection off via `Set-MpPreference` in
 exclusion comes before the download because Defender quarantines parts of the atomics folder if it
 is downloaded first. A revert restores this state except real-time protection, which Windows turns on
 again at every boot: the lab-mode script is run again at the start of every run (Phase 2b-2 deviation
-1, awaiting acceptance). The host's Defender is never touched. Extra run for T1003.001: once from a snapshot with real-time
+1, accepted by the owner on 2026-12-26). The host's Defender is never touched. Extra run for T1003.001: once from a snapshot with real-time
 protection on, recording Defender's own events (Microsoft-Windows-Windows Defender/Operational
 1116/1117) as `prevented`, because "the EDR stopped it" is a real L1 outcome. Those events reach
 the SIEM through the agents' fifth channel (A4, D15), so they are exported like any other event.
@@ -1315,7 +1315,7 @@ Deviations from PLAN.md: <list or "none">
   corrections in the runbooks, the three field checks in `evidence/_fieldcheck/`, and the field names
   they prove in `docs/lab/field-check.md`. All of it is owner report except what the sanitized exports
   show. Techniques stay exactly as in D7.
-  Deviations, awaiting acceptance:
+  Deviations, accepted by the owner on 2026-12-26:
   (1) D16: real-time protection comes back at every boot of the victim, so `S20-atomic-ready` does not
   keep it off; lab mode is applied again at the start of every run (runbooks 09 and 11).
   (2) Event 13: the three field checks wrote to `HKCU\Software\soclab-fieldcheck`, for which the pinned
@@ -1331,7 +1331,9 @@ Deviations from PLAN.md: <list or "none">
   instead of the physical drive; "Connect at power on" is off on all five VMs.
   (6) `lab/elastic/docker-compose.yml`: the Kibana health check accepts any HTTP version (Kibana answers
   over HTTP/2) and `es01` and `kibana` restart at boot; the file equals the one on the VM.
-  (7) Kali and the Elastic VM take their time from VMware Tools only, with NTP off.
+  (7) All four Linux VMs (Kali, Elastic, Splunk and Wazuh) take their time from VMware Tools only:
+  NTP is off and VMware time sync is on. (Recorded first for Kali and Elastic only; extended by the
+  owner when accepting.)
   (8) Work brought forward from Phase 4, by owner decision: `soclab check` compares every evidence file
   with `evidence/MANIFEST.yaml` (listed, sha256, size limits). PNG and write-up checks stay in Phase 4.
   (9) D18: the first real exports showed identifiers that the sanitizer missed after literal JSON escapes
@@ -1339,4 +1341,5 @@ Deviations from PLAN.md: <list or "none">
   patterns was fixed, a second residue check now searches the output for identifiers collected from the
   input, and more host, user and process GUID fields were added to `sanitize/policy.yaml`.
   (10) Values the owner did not report are recorded as "not reported" (accepted by the owner on
-  2026-12-26) and are listed by name in `docs/phase-reports.md`.
+  2026-12-26) and are listed by name in `docs/phase-reports.md`. The owner supplied some of them from
+  their notes when accepting the deviations; those are recorded in `docs/lab/versions.md`.

@@ -47,6 +47,10 @@ With the manager in UTC, the `timestamp` field in `alerts.json` and `archives.js
 `+0000`, so the run-window filters in step 6 compare correctly. Enable "Synchronize guest time
 with host" for this VM in VMware (VM -> Settings -> Options -> VMware Tools).
 
+NTP is off on this VM, so the time comes from VMware Tools only: `timedatectl` must show
+`NTP service: inactive`. The owner reported this state, not the command; runbook 05, step 1b, uses
+`sudo timedatectl set-ntp false`.
+
 ## 3. Dashboard in UTC (amendment A10)
 
 Wazuh dashboard (`https://10.10.56.20` from the host browser) -> menu -> Dashboards management ->

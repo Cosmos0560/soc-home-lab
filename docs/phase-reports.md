@@ -35,18 +35,23 @@ reported" for closing the phase):
 - [ ] Sitting 1: the boot time of the Splunk and Elastic VMs with NAT disconnected (both boot and answer
       over SSH; the time was not measured).
 - [ ] Sitting 2: the `Get-TimeZone` line of the victim.
-- [ ] Sitting 3: B1 (OpenSSH client installed, server absent); "hashes equal" for the transferred files
-      and the first host-key fingerprint match (also sittings 7 and 8); that `~/xfer/` is gone on each
-      SIEM VM.
-- [ ] Sitting 4: "equal" or "differ" for the clone check (step 1a); the Elastic VM's interface names; the
-      `vgs` free space; `sysctl vm.swappiness`; the `Prompt` line.
-- [ ] Sitting 6: whether the Splunk checksum matched; whether the seed file was gone; the results of the
-      "nothing is left" and "nothing else exists" checks; whether 10.6.2.5 was the newest release that day.
+- [ ] Sitting 3: that `~/xfer/` is gone on each SIEM VM.
+- [ ] Sittings 7 and 8: "hashes equal" for the files transferred there; the host-key fingerprint match for
+      the Wazuh and Elastic VMs.
+- [ ] Sitting 4: the Elastic VM's interface names; `sysctl vm.swappiness`; the `Prompt` line.
+- [ ] Sitting 6: the results of the "nothing is left" and "nothing else exists" checks; whether 10.6.2.5
+      was the newest release that day.
 - [ ] Sitting 7: the `data_stream.dataset` values in Discover (the field check shows only
       `windows.sysmon_operational` and `system.security`); any channel that did not arrive.
-- [ ] Sitting 8: whether Defender quarantined anything during the atomics download.
 - [ ] Sitting 9: whether an export filter had to be widened.
 - [ ] Event 13 for a Run key write in a SIEM export (Phase 3, T1547.001).
+
+Closed afterwards on 2026-12-26 from the owner's notes (owner report; the values are in
+`docs/lab/versions.md`, "Values reported after the Phase 2 report"):
+- [x] Sitting 3: B1; "hashes equal" for the two victim scripts; the Splunk VM's fingerprint match.
+- [x] Sitting 4: the clone check (step 1a) and the `vgs` free space.
+- [x] Sitting 6: the Splunk checksum; the seed file.
+- [x] Sitting 8: Defender quarantined nothing during the atomics download.
 
 #### Owner's Phase 2 lab checklist, in execution order
 
@@ -302,3 +307,9 @@ Deviations from PLAN.md: ten, awaiting acceptance (PLAN.md changelog, 2026-12-26
 Redactions per SIEM (type and count): Wazuh: dropped_field 17, process_guid 96, sid 4. Splunk:
 process_guid 83, profile_path 12, sid 3. Elastic: dropped_field 90, ip 54, process_guid 62,
 profile_path 8, sid 29. The three `run.yaml` files: none.
+
+All ten deviations were accepted by the owner on 2026-12-26 (PLAN.md status line, D16 and changelog
+updated). The owner extended deviation 7: NTP is off and VMware time sync is on for all four Linux VMs
+(Kali, Elastic, Splunk and Wazuh), not only for Kali and the Elastic VM. The owner also reported some of
+the missing values; the list under "Phase 2b: owner lab tasks" shows what is closed and what stays open.
+The report above is kept as it was written.

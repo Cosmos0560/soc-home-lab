@@ -287,6 +287,10 @@ sudo timedatectl set-timezone UTC
 timedatectl
 ```
 
+NTP is off on this VM, so the time comes from VMware Tools only: `timedatectl` must show
+`NTP service: inactive`. The owner reported this state, not the command; runbook 05, step 1b, uses
+`sudo timedatectl set-ntp false`.
+
 The VM stays on Ubuntu 24.04.x. `do-release-upgrade` is never run in this project; turn the
 upgrade prompt off so no login banner or tool offers it:
 
