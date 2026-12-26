@@ -112,7 +112,7 @@ From the owner's reports and the files in `inbox/_facts/`; nothing here was chec
 | No default route with NAT disconnected | Splunk, Wazuh and Kali: `ip route` showed no default route; Elastic, Splunk and Wazuh: `ping 1.1.1.1` gave "Network is unreachable" |
 | `optional: true` | the Splunk and Elastic VMs booted with NAT disconnected and were reachable over SSH on VMnet10; the boot time was not measured |
 | Elastic stack | `mlockall` true; heap 2147483648 bytes; cluster green, 1 node; ports bound only to 10.10.56.40 |
-| Elastic compose file on the VM | sha256 `e9fac14f1bcdc0dc0b9d7f015eb679959ba7e17b855530c49cad241bd3918f23` |
+| Elastic compose file on the VM | sha256 `e9fac14f1bcdc0dc0b9d7f015eb679959ba7e17b855530c49cad241bd3918f23`, equal to `lab/elastic/docker-compose.yml` |
 | Kali time and access | NTP off, VMware time sync on; SSH enabled at boot; the 20-line word list is in the home of `kali` |
 | CD/DVD drives, "Connect at power on" | off on all five VMs. Device type: physical drive on Kali, `atapi-cdrom` on Wazuh, still an ISO image (not connected) on the victim, Splunk and Elastic VMs |
 

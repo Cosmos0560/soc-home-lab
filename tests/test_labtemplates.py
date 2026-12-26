@@ -3,6 +3,8 @@ refuse a broken copy, and the real templates pass."""
 
 from __future__ import annotations
 
+import hashlib
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -69,6 +71,32 @@ def set_env(service: str, key: str, value: str | None) -> Callable[[dict[str, An
 @pytest.mark.reads_repository
 def test_the_real_compose_template_passes() -> None:
     assert compose_problems(COMPOSE_TEXT) == []
+
+
+@pytest.mark.reads_repository
+def test_kibana_health_accepts_any_http_version() -> None:
+    """Kibana answers over HTTP/2, whose status line has no reason phrase (Phase 2, sitting 5)."""
+    check = yaml.safe_load(COMPOSE_TEXT)["services"]["kibana"]["healthcheck"]["test"][1]
+    pattern = re.search(r"grep -qE '([^']+)'", check)
+    assert pattern is not None
+    for line in ("HTTP/2 302", "HTTP/1.1 302 Found"):
+        assert re.search(pattern.group(1), line)
+    for line in ("HTTP/2 503", "HTTP/1.1 200 OK", "x-note: HTTP/2 302"):
+        assert not re.search(pattern.group(1), line)
+
+
+@pytest.mark.reads_repository
+def test_only_the_long_running_services_restart() -> None:
+    services = yaml.safe_load(COMPOSE_TEXT)["services"]
+    restart = {name: service.get("restart") for name, service in services.items()}
+    assert restart == {"setup": None, "es01": "unless-stopped", "kibana": "unless-stopped"}
+
+
+@pytest.mark.reads_repository
+def test_the_compose_template_is_the_file_that_runs_on_the_vm() -> None:
+    """The owner reported this sha256 from the Elastic VM (docs/lab/versions.md)."""
+    digest = hashlib.sha256((PROJECT_ROOT / COMPOSE).read_bytes()).hexdigest()
+    assert digest == "e9fac14f1bcdc0dc0b9d7f015eb679959ba7e17b855530c49cad241bd3918f23"
 
 
 @pytest.mark.reads_repository
