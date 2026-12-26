@@ -121,8 +121,15 @@ version.
 
 ## 4. Elastic: import the rules
 
-Start the stack if it is not running (`sudo docker compose up -d` in `~/elastic`), log in to Kibana from
-the host browser, then:
+The containers start by themselves when the VM boots. Check it:
+
+Runs on: Elastic VM (in ~/elastic)
+```bash
+sudo docker compose ps
+```
+
+Only if this shows them stopped, start them with `sudo docker compose up -d` in the same folder. Log in to
+Kibana from the host browser, then:
 
 1. Security -> Rules -> Detection rules (SIEM) -> Import rules -> choose
    `conversions/elastic/soc-home-lab-rules.ndjson` on the host. Do not tick an option that overwrites
@@ -170,15 +177,16 @@ sudo systemctl stop Splunkd
 sudo poweroff
 ```
 
-Runs on: Elastic VM (in ~/elastic)
+Runs on: Elastic VM
 ```bash
-sudo docker compose stop
 sudo poweroff
 ```
 
-After the next start of the Elastic VM the containers are started by hand (`sudo docker compose up -d`).
-Check once that the project's rules are still enabled. Paste the three snapshot dates in chat for
-`versions.md`.
+Do not run `docker compose stop` on the Elastic VM first: with `restart: unless-stopped` the containers
+start by themselves at the next boot only if they were not stopped by hand.
+
+After the next start of the Elastic VM, check once that the project's rules are still enabled. Paste the
+three snapshot dates in chat for `versions.md`.
 
 ## 6. Smoke run: T1136.001 on all three SIEMs
 

@@ -4,7 +4,8 @@ Status: approved by the owner on 2026-11-11; owner amendments A1-A12 accepted on
 A13-A25 on 2026-11-12 (they replace the A13-A19 of 2026-11-11, see the changelog).
 Phases 1 and 2 done (Phase 2 on 2026-12-26; its ten 2b-2 deviations accepted by the owner the same day).
 Phase 3 in progress since 2026-12-26; its owner decisions P3-1 to P3-6 are marked in the text below.
-Its content is committed (Phase 3a); the owner lab tasks are open and its deviations await acceptance.
+Its content is committed (Phase 3a); its eight deviations were accepted by the
+owner on 2026-12-26; the owner lab tasks are open.
 
 A detection-as-code repository for SOC L1 hiring managers. For each technique: one attack (an
 Atomic Red Team test, or one documented Kali procedure) -> one Sigma rule (sometimes two) ->
@@ -1376,7 +1377,7 @@ Deviations from PLAN.md: <list or "none">
   is finished in code, without a `threat` block (D4). P3-5: `writeup: null` while all outcomes are
   `not-run` (D8). P3-6: runbook 11 builds the Elastic `query.json` from the committed `.lucene` file with
   a standard-library Python script instead of typing the query.
-- 2026-12-26: Phase 3a deviations, awaiting acceptance.
+- 2026-12-26: Phase 3a deviations, all eight accepted by the owner on 2026-12-26.
   (1) D21 step 6: `soclab check` has four more steps than the plan names for Phase 3: conversions, Wazuh
   rules, fields and references. The field proof of D6 is therefore part of the gate's own report and
   not only a test.

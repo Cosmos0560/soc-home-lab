@@ -421,10 +421,10 @@ chat. Runbook 06 places it in the agent's configuration on the victim.
 ## 12. Snapshot
 
 When the victim's Elastic Agent ingests events (runbook 06), shut the Elastic VM down
-(`sudo docker compose stop`, then `sudo poweroff`) and take `SIEM-ready` (runbook
-[02](02-snapshots.md)). Phase 3 retakes it after the project's rules are installed. Containers that
-were stopped by hand stay stopped at the next boot (`unless-stopped`): start them with `sudo docker
-compose up -d` in `~/elastic`.
+with `sudo poweroff` only and take `SIEM-ready` (runbook [02](02-snapshots.md)). Phase 3 retakes it after
+the project's rules are installed. Do not run `docker compose stop` first: containers that were stopped
+by hand stay stopped at the next boot (`unless-stopped`), the others start by themselves. The owner's
+snapshot was made this way.
 
 ## Sources to check
 

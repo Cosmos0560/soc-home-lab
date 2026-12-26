@@ -399,3 +399,8 @@ a copy in substance, D24 applies (`related`, original authors, DRL notice).
 
 Also changed: a comment in `lab/victim/audit-policy.ps1` now names T1685.005, so the hash of the file
 differs from the copy on the victim. The commands are the same; the copy need not be replaced.
+
+All eight deviations were accepted by the owner on 2026-12-26 (PLAN.md status line and changelog updated).
+The owner also corrected the shutdown of the Elastic VM before a snapshot: `sudo poweroff` only, without
+`docker compose stop`, so that the containers start by themselves at the next boot (runbooks 05 and 12).
+The report above is kept as it was written.
