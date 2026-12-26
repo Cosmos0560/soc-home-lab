@@ -109,6 +109,46 @@ def test_the_lab_allowlist(name: str, allowed: bool) -> None:
     assert load_policy(PROJECT_ROOT).allows_name(name) is allowed
 
 
+@pytest.mark.reads_repository
+@pytest.mark.parametrize(
+    ("kind", "path"),
+    [
+        ("process_guid", "process_guid"),
+        ("process_guid", "parent_process_guid"),
+        ("process_guid", "data.win.eventdata.parentProcessGuid"),
+        ("host", "dest"),
+        ("host", "dvc"),
+        ("host", "dvc_nt_host"),
+        ("host", "src"),
+        ("host", "src_nt_host"),
+        ("host", "dest_nt_domain"),
+        ("host", "src_nt_domain"),
+        ("host", "Source_Workstation"),
+        ("host", "Caller_Domain"),
+        ("host", "Target_Domain"),
+        ("host", "manager.name"),
+        ("host", "source.domain"),
+        ("user", "user"),
+        ("user", "src_user"),
+        ("user", "Caller_User_Name"),
+        ("user", "Target_User_Name"),
+        ("user", "ParentUser"),
+        ("user", "data.win.eventdata.parentUser"),
+    ],
+)
+def test_field_check_names_are_in_the_policy(kind: str, path: str) -> None:
+    assert load_policy(PROJECT_ROOT).fields[kind].matches(tuple(path.split(".")))
+
+
+@pytest.mark.reads_repository
+@pytest.mark.parametrize("name", ["user_group", "user_id", "SecurityID", "subject", "Name"])
+def test_fields_that_hold_no_account_name_stay_out(name: str) -> None:
+    """Registering a group such as `Users` as a private name would rewrite every profile path."""
+    fields = load_policy(PROJECT_ROOT).fields
+    assert not fields["user"].matches((name,))
+    assert not fields["host"].matches((name,))
+
+
 def test_field_sets_match_last_keys_and_dotted_suffixes() -> None:
     fields = FieldSet.of(("Computer", "host.name"))
     assert fields.matches(("win", "system", "computer"))

@@ -60,6 +60,20 @@ fields:
     - user.domain
     - related.hosts
     - splunk_server
+    - manager.name
+    - source.domain
+    # Alias fields the Splunk add-ons create (Phase 2 field check). `dest` and `src` can hold an
+    # address instead of a name; the address policy covers that case.
+    - dest
+    - dvc
+    - dvc_nt_host
+    - src
+    - src_nt_host
+    - dest_nt_domain
+    - src_nt_domain
+    - Source_Workstation
+    - Caller_Domain
+    - Target_Domain
   # Values not in `allow` become REDACTED_USER_<n>; `DOMAIN\user` is checked part by part.
   user:
     - User
@@ -68,6 +82,13 @@ fields:
     - user.name
     - related.user
     - AccountName
+    - ParentUser
+    # Splunk add-on aliases. `user_group` stays out: it can hold a real group such as `Users`,
+    # and a registered name is replaced everywhere, profile paths included. `user_id` and
+    # `SecurityID` hold SIDs, which the SID pattern covers.
+    - src_user
+    - Caller_User_Name
+    - Target_User_Name
   # Whole value replaced.
   machine_guid:
     - MachineGuid
@@ -79,6 +100,8 @@ fields:
     - SourceProcessGuid
     - TargetProcessGuid
     - LogonGuid
+    - process_guid
+    - parent_process_guid
     - process.entity_id
     - process.parent.entity_id
 

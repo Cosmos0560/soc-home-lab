@@ -616,3 +616,148 @@ def test_a_run_yaml_broken_by_the_denylist_is_refused(tmp_path: Path) -> None:
     with pytest.raises(SanitizeError) as caught:
         sanitize(root, source, out_dir(root))
     assert str(caught.value) == "run.yaml: no longer passes the run schema after redaction"
+
+
+# -- shapes found in the Phase 2 field checks -----
+ESCAPES = ("\\n", "\\r\\n", "\\t", "\\b", "\\f", "\\u000a")  # literal text, as in JSON in a string
+
+
+def test_the_tests_use_literal_escapes() -> None:
+    assert all(escape.startswith("\\") and escape.isprintable() for escape in ESCAPES)
+
+
+@pytest.mark.parametrize("escape", ESCAPES)
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("ProcessGuid: " + PROCESS_GUID, "ProcessGuid: {REDACTED_M_1-6f2e-6740-0b00-000000002400}"),
+        (
+            "parent_process_guid=" + PARENT_GUID,
+            "parent_process_guid={REDACTED_M_1-6f2e-6740-0a00-000000002300}",
+        ),
+        ("MachineGuid: " + MACHINE_GUID, "MachineGuid: REDACTED_GUID"),
+        (SID, "S-1-5-21-REDACTED-1001"),
+        (MAC_COLON, "REDACTED_MAC"),
+        (MAC_DASH, "REDACTED_MAC"),
+        (HOME_IP, "REDACTED_IP_1"),
+        (LINK_LOCAL, "REDACTED_IP_1"),
+        (PROFILE_SLASH, joined("C:/", "Users/", "REDACTED_USER", "/Downloads")),
+        (joined("/c/", "Users/", PROFILE_USER, "/x"), joined("/c/", "Users/", "REDACTED_USER/x")),
+        (PRIVATE_HOST, "REDACTED_HOST_1"),
+    ],
+)
+def test_values_after_a_literal_escape_are_redacted(
+    tmp_path: Path, escape: str, value: str, expected: str
+) -> None:
+    redactor = Redactor(load_policy(make_root(tmp_path)), None, Siem.WAZUH)
+    redactor.discover([{"Computer": PRIVATE_HOST}])
+    text = f"Information:{escape}{value}{escape}UtcTime: x"
+    assert (
+        redactor.redact(text, ("full_log",)) == f"Information:{escape}{expected}{escape}UtcTime: x"
+    )
+
+
+def test_an_address_after_a_literal_escape_leaves_no_part_of_the_name(tmp_path: Path) -> None:
+    redactor = Redactor(load_policy(make_root(tmp_path)), None, Siem.WAZUH)
+    text = redactor.redact(f"to\\n{ADDRESS} sent", ("full_log",))
+    assert "jdoe" not in text
+    assert "REDACTED_EMAIL sent" in text
+
+
+def test_json_text_inside_a_string_is_redacted(tmp_path: Path) -> None:
+    """The shape of Wazuh's `full_log`: the event again, as JSON text."""
+    root = make_root(tmp_path)
+    message = f"Process Create:\r\nProcessGuid: {PROCESS_GUID}\r\n\tSecurity ID:\t{SID}\r\n"
+    inner = {
+        "win": {
+            "system": {"message": message, "computer": PRIVATE_HOST},
+            "eventdata": {"processGuid": PROCESS_GUID, "user": f"{PRIVATE_HOST}\\{PRIVATE_USER}"},
+        }
+    }
+    event = {"data": inner, "full_log": json.dumps(inner)}
+    source = write_inbox(root, {"events.json": json.dumps([event])})
+    sanitize(root, source, out_dir(root))
+    text = output_text(root)
+    for value in (MACHINE_PART, DOMAIN_SID_PART, PRIVATE_HOST, PRIVATE_USER):
+        assert value not in text
+    record = json.loads(text)
+    assert json.loads(record["full_log"]) == record["data"]  # still JSON, still the same event
+
+
+@pytest.mark.parametrize("separator", ["\\", "\\\\", "\\\\\\\\"])
+def test_a_doubled_domain_separator_keeps_allowed_names(tmp_path: Path, separator: str) -> None:
+    redactor = Redactor(load_policy(make_root(tmp_path)), None, Siem.WAZUH)
+    allowed = f"WIN10-VICTIM{separator}labadmin"
+    event = {
+        "win": {
+            "eventdata": {
+                "user": allowed,
+                "parentUser": f"NT AUTHORITY{separator}SYSTEM",
+                "targetUserName": f"{PRIVATE_HOST}{separator}{PRIVATE_USER}",
+            }
+        }
+    }
+    redactor.discover([event])
+    data = redactor.clean(event)["win"]["eventdata"]
+    assert data["user"] == allowed
+    assert data["parentUser"] == f"NT AUTHORITY{separator}SYSTEM"
+    assert data["targetUserName"] == f"REDACTED_HOST_1{separator}REDACTED_USER_1"
+
+
+@pytest.mark.parametrize(
+    ("event", "kind"),
+    [
+        ({"ProcessGuid": PROCESS_GUID, "note": f"id {MACHINE_PART}"}, "machine part"),
+        ({"ProcessGuid": PROCESS_GUID, "note": f"x{MACHINE_PART.upper()}x"}, "machine part"),
+        ({"process_guid": PROCESS_GUID, f"k_{MACHINE_PART}": 1}, "machine part"),
+        ({"process": {"entity_id": PROCESS_GUID}, "note": MACHINE_PART}, "machine part"),
+        ({"TargetUserSid": SID, "note": f"base {DOMAIN_SID_PART}"}, "domain SID base"),
+        ({"UserID": SID, "note": f"x_{DOMAIN_SID_PART}_x"}, "domain SID base"),
+    ],
+)
+def test_the_independent_check_refuses_known_identifiers(
+    tmp_path: Path, event: dict[str, Any], kind: str
+) -> None:
+    root = make_root(tmp_path)
+    source = write_inbox(root, {"events.json": json.dumps([event])})
+    message = refusal(root, source)
+    assert "identifying data left after redaction" in message
+    assert kind in message
+    assert MACHINE_PART not in message.casefold()
+    assert DOMAIN_SID_PART not in message
+    assert not out_dir(root).exists()
+
+
+def test_the_independent_check_does_not_need_the_policy(tmp_path: Path) -> None:
+    """A GUID field the policy forgot is exactly what the check is for."""
+    root = make_root(tmp_path)
+    policy = root / "sanitize" / "policy.yaml"
+    text = policy.read_text(encoding="utf-8")
+    assert "    - process_guid\n" in text
+    policy.write_text(text.replace("    - process_guid\n", ""), encoding="utf-8", newline="\n")
+    source = write_inbox(root, {"events.json": json.dumps([{"process_guid": PROCESS_GUID}])})
+    assert "machine part" in refusal(root, source)
+
+
+def test_the_independent_check_covers_run_notes(tmp_path: Path) -> None:
+    root = make_root(tmp_path)
+    run = yaml.safe_load(RUN_EXAMPLE)
+    run["notes"] = f"seen {MACHINE_PART}"
+    source = write_inbox(
+        root,
+        {"events.json": json.dumps([{"ProcessGuid": PROCESS_GUID}])},
+        run=yaml.safe_dump(run),
+    )
+    message = refusal(root, source)
+    assert message.startswith("evidence/_fieldcheck/wazuh/run.yaml: ")
+    assert "machine part" in message
+
+
+def test_an_all_zero_guid_is_not_a_machine_part(tmp_path: Path) -> None:
+    root = make_root(tmp_path)
+    zero = "{00000000-0000-0000-0000-000000000000}"
+    source = write_inbox(
+        root, {"events.json": json.dumps([{"LogonGuid": zero, "Keywords": "0x8000000000000000"}])}
+    )
+    sanitize(root, source, out_dir(root))
+    assert "0x8000000000000000" in output_text(root)

@@ -7,8 +7,10 @@ domain SIDs (the RID is kept), machine GUIDs, the machine part of Sysmon process
 IPv4 addresses outside the policy's kept networks (A8), MAC addresses, and host and user names
 outside the lab allowlist. Names found in host and user fields become numbered pseudonyms,
 consistent within one run, and are then replaced wherever else they appear. A final check
-re-runs the patterns and the hygiene checks on the output and refuses to write if anything is
-left. No message names a value it found: messages give file, line, field kind and counts."""
+re-runs the patterns and the hygiene checks on the output, and an independent one searches it for
+the identifiers read directly from the input's structured fields; either refuses to write if
+anything is left. No message names a value it found: messages give file, line, field kind and
+counts."""
 
 from __future__ import annotations
 
@@ -26,7 +28,7 @@ import yaml
 
 from soclab import __version__
 from soclab.denylist import Denylist, load_denylist
-from soclab.hygiene import ALLOWED_PROFILE_NAMES, EMAIL, PROFILE_PATHS, check_text
+from soclab.hygiene import ALLOWED_PROFILE_NAMES, EMAIL, PROFILE_PATHS, check_text, starts
 from soclab.ids import Siem
 from soclab.policy import Policy, PolicyError, load_policy
 from soclab.runs import RunSchemaError, dump_run, parse_run
@@ -39,11 +41,17 @@ EVENT_SUFFIXES = (".json", ".jsonl", ".ndjson")
 MAX_EVENTS = 100
 MAX_JSONL_BYTES = 256 * 1024
 
-SID = re.compile(r"(?i)\bS-1-5-21-\d+-\d+-\d+(?:-(\d+))?\b")
-MAC = re.compile(r"(?<![0-9A-Fa-f:-])(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f:-])")
-IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?!\.?\d)")
+# Left boundaries come from `starts`, which also accepts a literal escape (`\\n`) before the value.
+# The SID and the GUID field names have no boundary at all: they are distinctive enough, and a
+# boundary can only make them miss something.
+SID = re.compile(r"(?i)S-1-5-21-\d+-\d+-\d+(?:-(\d+))?")
+MAC = re.compile(
+    starts("[0-9A-Fa-f:-]") + r"(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f:-])"
+)
+IPV4 = re.compile(starts(r"[\d.]") + r"(?:\d{1,3}\.){3}\d{1,3}(?!\.?\d)")
 IPV6 = re.compile(
-    r"(?<![\w:.%])[0-9A-Fa-f]{0,4}:[0-9A-Fa-f:.]*:[0-9A-Fa-f.]*(?:%[0-9A-Za-z_-]+)?(?![\w:%])"
+    starts(r"[\w:.%]")
+    + r"[0-9A-Fa-f]{0,4}:[0-9A-Fa-f:.]*:[0-9A-Fa-f.]*(?:%[0-9A-Za-z_-]+)?(?![\w:%])"
 )
 GUID = r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}"
 ANY_GUID = re.compile(GUID)
@@ -51,11 +59,15 @@ ANY_GUID = re.compile(GUID)
 # text `"processGuid":"{...`): the separator is up to 8 quote, colon, equals, bracket or space.
 _SEPARATOR = r"([\\\"'\s:=>]{1,8})"
 PROCESS_GUID_TEXT = re.compile(
-    r"(?i)\b(?:(?:parent|source|target)?process|logon)guid\b" + _SEPARATOR + r"(\{?)([0-9a-f]{8})"
+    r"(?i)(?:process|logon)_?guid" + _SEPARATOR + r"(\{?)([0-9a-f]{8})"
     r"(?=-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
 )
-MACHINE_GUID_TEXT = re.compile(r"(?i)\bmachineguid\b" + _SEPARATOR + r"(\{?)" + GUID)
+MACHINE_GUID_TEXT = re.compile(r"(?i)machine_?guid" + _SEPARATOR + r"(\{?)" + GUID)
 LEADING_MACHINE_PART = re.compile(r"^(\{?)([0-9A-Fa-f]{8})(?=-[0-9A-Fa-f]{4}-)")
+# For the independent check: whole field values, and the field names (letters only) to trust.
+WHOLE_GUID = re.compile(r"\{?([0-9A-Fa-f]{8})(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}\}?")
+WHOLE_SID = re.compile(r"(?i)\{?S-1-5-21-(\d+-\d+-\d+)(?:-\d+)?\}?")
+GUID_KEYS = ("processguid", "entityid", "machineguid")
 XML_COMPUTER = re.compile(r"<Computer>([^<]{1,255})</Computer>")
 XML_DATA = re.compile(r"<Data Name=['\"]([A-Za-z]+)['\"]>([^<]{1,255})</Data>")
 
@@ -145,8 +157,10 @@ class Redactor:
     def _register(self, kind: str, raw: str) -> None:
         value = raw.strip()
         if kind == "USER" and "\\" in value:
-            domain, _, value = value.partition("\\")
-            self._register("HOST", domain)
+            # Wazuh's decoded fields keep the JSON escape, so the separator can be doubled.
+            *domains, value = re.split(r"\\+", value)
+            for domain in domains:
+                self._register("HOST", domain)
         value = value.removesuffix("$")
         candidates = [value]
         if kind == "HOST" and "." in value and not self._is_address(value):
@@ -182,7 +196,9 @@ class Redactor:
         names = sorted(self.pseudonyms.names, key=lambda name: (-len(name), name))
         if names:
             alternation = "|".join(re.escape(name) for name in names)
-            self._names = re.compile(rf"(?<![\w-])(?:{alternation})(?![\w-])", re.IGNORECASE)
+            self._names = re.compile(
+                starts(r"[\w-]") + rf"(?:{alternation})(?![\w-])", re.IGNORECASE
+            )
 
     # -- redaction -------------------------------------------------------------------------------
     def _sub(
@@ -309,6 +325,35 @@ class Redactor:
         except ValueError:
             return False
         return not self.policy.keeps_address(address)
+
+
+@dataclass(frozen=True, slots=True)
+class KnownIdentifiers:
+    """The victim's identifiers, read from whole field values of the raw input. The final check
+    searches the output for them as plain text, so a gap in the redaction patterns or in the
+    policy's field lists (which `Redactor.residue` shares) cannot hide a leak from it."""
+
+    machine_parts: frozenset[str]  # first group of a Sysmon GUID, lower case
+    sid_bases: frozenset[str]  # `<a>-<b>-<c>` of a domain SID
+
+    @classmethod
+    def read(cls, events: list[dict[str, Any]]) -> KnownIdentifiers:
+        machine_parts: set[str] = set()
+        sid_bases: set[str] = set()
+        for event in events:
+            for path, text in _walk(event):
+                key = re.sub(r"[^a-z]", "", path[-1].casefold()) if path else ""
+                if key.endswith(GUID_KEYS) and (match := WHOLE_GUID.fullmatch(text.strip())):
+                    machine_parts.add(match.group(1).casefold())
+                if match := WHOLE_SID.fullmatch(text.strip()):
+                    sid_bases.add(match.group(1))
+        # An all-zero GUID means "no logon session"; it identifies nothing.
+        return cls(frozenset(machine_parts - {"0" * 8}), frozenset(sid_bases))
+
+    def found_in(self, text: str) -> list[str]:
+        folded = text.casefold()
+        kinds = (("machine part", self.machine_parts), ("domain SID base", self.sid_bases))
+        return [kind for kind, values in kinds if any(value in folded for value in values)]
 
 
 def _sid(match: re.Match[str]) -> str:
@@ -473,13 +518,15 @@ def sanitize(root: Path, source: Path, out: Path) -> list[OutputFile]:
     for name, _, events in parsed:
         if len(events) > MAX_EVENTS:
             raise SanitizeError(f"{name}: more than {MAX_EVENTS} events; narrow the export")
-    redactor.discover([event for _, _, events in parsed for event in events])
+    everything = [event for _, _, events in parsed for event in events]
+    redactor.discover(everything)
+    known = KnownIdentifiers.read(everything)
 
     outputs: dict[str, tuple[bytes, bytes, int, Counter[str]]] = {}
     for name, data, events in parsed:
         before = Counter(redactor.counts)
         cleaned = [redactor.clean(event) for event in events]
-        _verify(redactor, f"{plan.out_relative}/{Path(name).stem}.jsonl", cleaned)
+        _verify(redactor, known, f"{plan.out_relative}/{Path(name).stem}.jsonl", cleaned)
         body = _jsonl(cleaned)
         if len(body) > MAX_JSONL_BYTES:
             raise SanitizeError(
@@ -488,7 +535,7 @@ def sanitize(root: Path, source: Path, out: Path) -> list[OutputFile]:
         outputs[f"{Path(name).stem}.jsonl"] = (body, data, len(events), redactor.counts - before)
     before = Counter(redactor.counts)
     run_data = redactor.clean(yaml.safe_load(plan.run_text))
-    _verify(redactor, f"{plan.out_relative}/{RUN_FILE}", run_data)
+    _verify(redactor, known, f"{plan.out_relative}/{RUN_FILE}", run_data)
     run_body = dump_run(run_data)
     try:
         parse_run(run_body)
@@ -500,10 +547,11 @@ def sanitize(root: Path, source: Path, out: Path) -> list[OutputFile]:
     return _write(root, plan, policy, outputs)
 
 
-def _verify(redactor: Redactor, path: str, value: Any) -> None:
+def _verify(redactor: Redactor, known: KnownIdentifiers, path: str, value: Any) -> None:
     kinds = redactor.residue(value)
     text = _jsonl(value).decode("ascii") if isinstance(value, list) else dump_run(value)
     kinds += sorted({f"hygiene check `{finding.check}`" for finding in check_text(path, text)})
+    kinds += [f"{kind} from the input" for kind in known.found_in(text)]
     if kinds:
         raise SanitizeError(f"{path}: identifying data left after redaction ({', '.join(kinds)})")
 

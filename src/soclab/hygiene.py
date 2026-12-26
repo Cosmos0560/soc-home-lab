@@ -14,27 +14,38 @@ BINARY_SUFFIXES = frozenset({".png"})
 BINARY_PROBE_BYTES = 8192
 LF = chr(10)
 
+
+def starts(excluded: str) -> str:
+    """A left boundary: no `excluded` character before the match, unless that character ends a
+    literal escape. In JSON text stored inside a string (Wazuh `full_log`) a line break is the two
+    characters backslash and `n`, so `\\b` sees the letter `n` glued to the value that follows."""
+    return rf"(?:(?<!{excluded})|(?<=\\[bfnrt])|(?<=\\u[0-9A-Fa-f]{{4}}))"
+
+
+# No left boundary on purpose: a match that starts too early only redacts more.
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
 
-# A profile directory: `<drive>:\Users\<name>`, also with forward or doubled slashes (JSON),
-# `/c/Users/<name>` (Git Bash) and `/mnt/<drive>/Users/<name>` (WSL). A name stops at separators,
-# whitespace, quotes and angle brackets, so the documentation placeholder `<name>` is not a name.
+# A profile directory: `<drive>:\Users\<name>`, also with forward slashes or repeated ones
+# (JSON, and JSON inside JSON), `/c/Users/<name>` (Git Bash) and `/mnt/<drive>/Users/<name>` (WSL).
+# A name stops at separators, whitespace, quotes and angle brackets, so the documentation
+# placeholder `<name>` is not a name.
 _NAME = r"([^\\/\s\"'`<>|*?:]+)"
 PROFILE_PATHS = (
-    re.compile(r"\b[A-Za-z]:(?:\\{1,2}|/)Users(?:\\{1,2}|/)" + _NAME, re.IGNORECASE),
-    re.compile(r"(?<![\w.])/(?:mnt/)?[a-z]/Users/" + _NAME, re.IGNORECASE),
+    re.compile(starts(r"\w") + r"[A-Za-z]:(?:\\+|/)Users(?:\\+|/)" + _NAME, re.IGNORECASE),
+    re.compile(starts(r"[\w.]") + r"/(?:mnt/)?[a-z]/Users/" + _NAME, re.IGNORECASE),
 )
 ALLOWED_PROFILE_NAMES = frozenset({"redacted_user", "public", "default"})
 
 # Credential formats that are never legitimate in this repository, in any file type.
+_WORD = starts(r"\w")
 SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("private key block", re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----")),
-    ("AWS access key ID", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
-    ("GitHub token", re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_\w{40,})")),
-    ("Slack token", re.compile(r"\bxox[abposr]-[A-Za-z0-9-]{10,}")),
-    ("Google API key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}\b")),
-    ("Stripe live key", re.compile(r"\b[sr]k_live_[0-9A-Za-z]{16,}")),
-    ("JSON web token", re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.")),
+    ("AWS access key ID", re.compile(_WORD + r"(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
+    ("GitHub token", re.compile(_WORD + r"(?:gh[pousr]_[A-Za-z0-9]{36,}|github_pat_\w{40,})")),
+    ("Slack token", re.compile(_WORD + r"xox[abposr]-[A-Za-z0-9-]{10,}")),
+    ("Google API key", re.compile(_WORD + r"AIza[0-9A-Za-z_-]{35}\b")),
+    ("Stripe live key", re.compile(_WORD + r"[sr]k_live_[0-9A-Za-z]{16,}")),
+    ("JSON web token", re.compile(_WORD + r"eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.")),
 )
 
 # `password: value` style assignments, only in configuration-like files: in Python the right-hand

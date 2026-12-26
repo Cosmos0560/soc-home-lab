@@ -53,6 +53,11 @@ def test_things_that_only_look_like_addresses_pass(line: str) -> None:
         joined("cd /c/Users/", USER),
         joined("/mnt/c/Users/", USER, "/proj"),
         joined('"Image": "C:', BACKSLASH * 2, "Users", BACKSLASH * 2, USER, '"'),
+        # JSON text inside a JSON string: every backslash is doubled twice.
+        joined("Image: C:", BACKSLASH * 4, "Users", BACKSLASH * 4, USER),
+        joined("Hash", BACKSLASH, "nC:", BACKSLASH, "Users", BACKSLASH, USER),
+        joined("Hash", BACKSLASH * 2, "r", BACKSLASH * 2, "nC:/", "Users/", USER),
+        joined("Hash", BACKSLASH, "n/c/", "Users/", USER),
     ],
 )
 def test_profile_paths_with_a_user_name_are_found(line: str) -> None:
@@ -221,3 +226,8 @@ def test_text_that_is_not_utf8_is_a_finding() -> None:
 def test_check_file_combines_path_and_text_findings() -> None:
     findings = hygiene.check_file(".local/notes.md", ADDRESS.encode())
     assert [finding.check for finding in findings] == ["private-dir", "email"]
+
+
+def test_a_secret_after_a_literal_escape_is_found() -> None:
+    line = joined("Command", BACKSLASH, "n", "AK", "IA", "ABCDEFGHIJKLMNOP")
+    assert _checks("e.jsonl", line) == ["secret"]
