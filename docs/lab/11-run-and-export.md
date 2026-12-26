@@ -60,7 +60,17 @@ Tick `checklist.ui_timezone_utc` and `checklist.time_synced` in `run.yaml` only 
 
 1. SIEM VM powered on (revert it to `SIEM-ready` only if an earlier batch left data you do not
    want).
-2. Revert the victim to `S20-atomic-ready` and power it on, before each SIEM and each technique.
+2. Revert the victim to `S20-atomic-ready` and power it on, before each SIEM and each technique. Check
+   that the revert really happened before you turn lab mode on: the victim holds no account creation
+   (Security 4720) of an earlier run. Put the day of the batch into the command. The window must be
+   elevated: without the right to read the Security log the command hides the error and prints 0 too.
+
+Runs on: victim (elevated PowerShell)
+```powershell
+@(Get-WinEvent -FilterHashtable @{LogName="Security"; Id=4720; StartTime=[datetime]"2026-12-26"} -ErrorAction SilentlyContinue).Count
+```
+
+   Expected: `0`. Any other number means that the victim was not reverted: revert it now.
 3. NAT disconnected on the victim (and on Kali): `Get-NetRoute -DestinationPrefix "0.0.0.0/0"`
    prints nothing.
 4. Defender lab mode: real-time protection comes back at every boot, so run the script at the start
@@ -106,16 +116,19 @@ Invoke-AtomicRedTeam wiki page "Execution Logging" for the installed module vers
   `time_source: kali-clock`).
 - Field check: the victim's clock before and after (section 8, `time_source: victim-clock`).
 
-Round the start down and the end up to the minute when you filter the SIEM, and cross-check that
-the SIEM's event timestamps fall inside the window. `run_id` ends with the start minute, for
-example `R-T1059.001-splunk-20261112T0930Z`.
+Section 4 says which window to export; cross-check that the SIEM's event timestamps fall inside it.
+`run_id` ends with the start minute, for example `R-T1059.001-splunk-20261112T0930Z`.
 
 ## 4. Export recipes
 
 Limits the sanitizer enforces: at most 100 events and 256 KiB per exported file. If an export is
 larger, narrow the time window or the filter; never trim a file by hand.
 
-In the commands below, `FROM` and `TO` are the run window in UTC.
+In the commands below, `FROM` and `TO` are the export window in UTC. It starts at the second of the
+execution log (`start_utc`) and ends at the second printed time (`end_utc`), rounded up to the next full
+minute. A window of whole minutes around the run is too large. In the smoke run of T1136.001 it gave 107
+events and 561 KB in Wazuh and 52 events and 277 KB in Splunk; the narrow window gave 28 events (109 KB)
+and 44 events (234 KB).
 
 ### Splunk
 
@@ -123,7 +136,7 @@ In Splunk Web (user time zone UTC), search with the run window and only `index=s
 
 Runs on: Splunk VM (Splunk Web search in the host browser)
 ```text
-index=soclab host=win10-victim earliest="11/11/2026:12:00:00" latest="11/11/2026:12:02:00"
+index=soclab host=win10-victim earliest="11/11/2026:12:00:17" latest="11/11/2026:12:02:00"
 ```
 
 For a technique run, add the project's search from `conversions/splunk/<rule>.spl` (Phase 3). Set
@@ -131,7 +144,8 @@ the search mode to Verbose, so every field is exported. Then use the download ic
 (not the browser's print to PDF) -> Format: JSON -> file name `events.json`, and save it into
 `inbox/<technique-key>/splunk/`. Splunk runs with the Free licence for the whole project (amendment
 A14), which has no alerts: `alerts.json` is the result of the project's committed search, run ad hoc
-or as a saved search, for the same window (PLAN.md D5).
+or as a saved search, for the same window (PLAN.md D5). That search needs `earliest` and `latest` of the
+run too: without them it also returns the hits of earlier runs.
 
 ### Elastic
 
@@ -156,7 +170,7 @@ on. `curl` then asks for the password of the `elastic` user:
 
 Runs on: Elastic VM (in ~/elastic)
 ```bash
-python3 build_query.py 2026-11-11T12:00:00Z 2026-11-11T12:02:00Z t1136_001_*.lucene
+python3 build_query.py 2026-11-11T12:00:17Z 2026-11-11T12:02:00Z t1136_001_*.lucene
 curl -s --cacert lab-ca.crt -u elastic -H "Content-Type: application/json" "https://10.10.56.40:9200/logs-*/_search" -d @query.json -o events.json -w 'HTTP %{http_code}\n'
 curl -s --cacert lab-ca.crt -u elastic -H "Content-Type: application/json" "https://10.10.56.40:9200/.alerts-security.alerts-default/_search" -d @query-alerts.json -o alerts.json -w 'HTTP %{http_code}\n'
 ```
@@ -186,7 +200,7 @@ Filter `archives.json` (all events) and `alerts.json` (rule hits) for the window
 
 Runs on: Wazuh VM
 ```bash
-FROM="2026-11-11T12:00:00"; TO="2026-11-11T12:02:00"
+FROM="2026-11-11T12:00:17"; TO="2026-11-11T12:02:00"
 sudo jq -R -c --arg from "$FROM" --arg to "$TO" 'fromjson? | select(.agent.name == "win10-victim" and .timestamp >= $from and .timestamp < $to)' /var/ossec/logs/archives/archives.json > ~/events.json
 sudo jq -R -c --arg from "$FROM" --arg to "$TO" 'fromjson? | select(.agent.name == "win10-victim" and .timestamp >= $from and .timestamp < $to)' /var/ossec/logs/alerts/alerts.json > ~/alerts.json
 ```
@@ -208,7 +222,9 @@ say whether telemetry existed (Phase 4).
 - Never a screenshot of the VMware window or any VMware dialog (amendment A25): it shows host
   paths, VM display names and settings. Evidence screenshots show the SIEM's own content area only.
 - Only `index=soclab` in Splunk searches.
-- PNG only, named `01-alert.png`, `02-query.png`, `03-event.png` (optional).
+- PNG only: `01-alert.png` is the list of the rule hits, `02-query.png` the query with its time range,
+  `03-event.png` (optional) one opened event.
+- T1136.001: do not open a single event. Its command line shows the password of the Atomic test.
 - Put them next to the exports in `inbox/<technique-key>/<siem>/`. Claude opens each one and lists
   what is visible before it is committed; anything outside the SIEM's content area means a new
   crop. (Screenshots are processed from Phase 4; the Phase 2 field check has none.)

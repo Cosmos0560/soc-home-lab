@@ -40,11 +40,12 @@ Do this once, in the Elastic batch, before the run. In Kibana: Security -> Rules
 | Setting | Value |
 |---|---|
 | Index patterns | `logs-*` |
-| Query language | Lucene |
+| Query language | Lucene: the three-dot menu left of the query field -> Language -> Lucene. Choose it before you paste the query |
 | Custom query | the content of `conversions/elastic/t1110_001_failed_network_logon.lucene` |
 | Group by | `source.ip` |
 | Threshold | `>= 10` |
 | Name | `soc-home-lab: Burst of Failed Network Logons from One Address` |
+| Description (required, in the step "About rule") | `Ten or more failed network logons from one address.` |
 | Severity and risk score | High, 73 |
 | Tags | `soc-home-lab`, `attack.credential-access`, `attack.t1110.001` |
 | Runs every | 5 minutes |
@@ -53,14 +54,8 @@ Do this once, in the Elastic batch, before the run. In Kibana: Security -> Rules
 The rule then looks at 10 minutes in each run, not 5, because events arrive late. It is therefore a
 little wider than the Sigma rule: 10 failures in 10 minutes are enough. Enable it.
 
-VERIFY: that a threshold rule accepts Lucene, and the names of the settings, against the Elastic
-Security page "Create a detection rule" for your STACK_VERSION. If only KQL is offered, use this
-query, and say so in `notes`:
-
-Runs on: Elastic VM (Kibana, KQL custom query)
-```text
-data_stream.dataset : "system.security" and winlog.channel : "Security" and event.code : "4625" and winlog.event_data.LogonType : "3"
-```
+A threshold rule accepts Lucene: the owner created and enabled this one on 9.5.6 (2026-12-26). Whether it
+finds the burst is shown by the run.
 
 ## 3. Before the run
 

@@ -111,10 +111,18 @@ sudo systemctl restart Splunkd
 ```
 
 Expected: `btool check` prints nothing about `soc_home_lab`, and the count is `14` (13 searches and
-`[default]`). In Splunk Web: Settings -> Searches, reports, and alerts -> App: soc-home-lab, Owner: All
+`[default]`). In Splunk Web: Settings -> Searches, reports, and alerts. The page opens with App "Home"
+and Owner "Administrator" and shows 0 searches. Change both filters: App: soc-home-lab, Owner: All
 -> 13 entries, none of them scheduled. Splunk Free runs no alerts, so each search is started by hand for
 the run window (PLAN.md A14, D5). Open one and check that it runs without a parse error; no result is
 expected.
+
+The same check on the command line, which does not depend on the two filters. It prints the 13 titles:
+
+Runs on: Splunk VM
+```bash
+sudo -u splunk /opt/splunk/bin/splunk search '| rest /servicesNS/-/soc_home_lab/saved/searches splunk_server=local | search eai:acl.app="soc_home_lab" | table title' -app soc_home_lab
+```
 
 VERIFY: `splunk btool check` against the page "Use btool to troubleshoot configurations" for your
 version.
@@ -135,7 +143,9 @@ Kibana from the host browser, then:
    `conversions/elastic/soc-home-lab-rules.ndjson` on the host. Do not tick an option that overwrites
    rules, except when you import a newer version of this file.
 2. Expected: 12 rules imported, no failure, all disabled, all with the tag `soc-home-lab`.
-3. Filter by the tag `soc-home-lab`, select all, Bulk actions -> Enable.
+3. Click the filter "Custom rules" above the rule table first. It hides Elastic's prebuilt rules, so
+   only the 12 imported rules are left. Then select all, Bulk actions -> Enable. Never select all rules
+   without that filter: the prebuilt rules would be enabled too.
 4. Create the threshold rule of T1110.001 by hand, as written in
    [its procedure](procedures/t1110-001-smb-password-guessing.md), section 2, and enable it. pySigma
    cannot convert that correlation, so it is not in the file.
@@ -209,7 +219,8 @@ Do this three times: Wazuh, then Splunk, then Elastic. Each time:
    number is a finding: write it into `notes`, change nothing, and export as usual.
 5. Export with runbook 11, section 4, into `inbox/t1136-001-local-account/<siem>/`: `events.json` and
    `alerts.json`. For Wazuh, `events.json` comes from `archives.json`. For Splunk, `alerts.json` is the
-   result of the two project searches joined with OR:
+   result of the two project searches joined with OR. Add `earliest` and `latest` of the run (runbook 11,
+   section 4):
 
 Runs on: Splunk VM (Splunk Web search in the host browser)
 ```text
@@ -238,6 +249,18 @@ python3 -c 'import collections, json; hits = json.load(open("alerts.json"))["hit
    | Elastic | `elastic` | `elastic-agent` | `Elastic Agent` |
 
 8. Run the cleanup of the procedure (section 4) only now, after the export, then power the victim off.
+
+**Results.** The owner ran it once per SIEM on 2026-12-26 (UTC), all three with `detected`:
+
+| SIEM | Run ID | Result |
+|---|---|---|
+| Wazuh | `R-T1136.001-wazuh-20261226T1455Z` | 100130 once, 100131 twice |
+| Splunk | `R-T1136.001-splunk-20261226T1750Z` | "Local Account Created": 1 event; "User Account Added with net.exe": 2 events |
+| Elastic | `R-T1136.001-elastic-20261226T1923Z` | "SIGMA - Local Account Created": 1 alert; "SIGMA - User Account Added with net.exe": 2 alerts; 3 different pairs of rule and event, so no duplicate |
+
+Before the Splunk run the victim was not reverted to `S20-atomic-ready` (accepted by the owner, PLAN.md
+changelog). The runs are not committed as evidence yet: that is Phase 4, and until then every outcome in
+`mapping/mapping.yaml` stays `not-run`.
 
 VERIFY: the field names `kibana.alert.rule.name` and `kibana.alert.ancestors` against the Elastic Security
 page "Alert schema" for your STACK_VERSION.

@@ -142,7 +142,6 @@ Known state, recorded and not fixed in Phase 2:
   removed before the field checks; all three field checks started from the same `S20-atomic-ready`.
 - Real-time protection comes back after every boot of the victim, so lab mode is applied again at
   the start of every run (runbooks 09 and 11).
-- The Wazuh passwords will be rotated in Phase 3, when its snapshot is retaken.
 - Account lockout is off on the victim, so event 4740 never occurs.
 
 ## Victim account policy (amendment A3)
@@ -183,9 +182,11 @@ VMware:
 | victim | S10-telemetry | 2026-12-26 |
 | victim | S20-atomic-ready | 2026-12-26 |
 | Kali | K10-ready | 2026-12-26 |
-| Wazuh | SIEM-ready | 2026-12-26 (retaken after the dashboard was set to UTC) |
-| Splunk | SIEM-ready | 2026-12-25 |
-| Elastic | SIEM-ready | 2026-12-26 |
+| Wazuh | SIEM-ready | 2026-12-26 (retaken with the project's rules installed) |
+| Splunk | SIEM-ready | 2026-12-26 (retaken with the project's rules installed) |
+| Elastic | SIEM-ready | 2026-12-26 (retaken with the project's rules installed) |
+
+The SIEM snapshots that these three replace are named `siem-ready-old`. Each new one has booted since.
 
 The working snapshot `tmp-sitting1-net` (2026-11-14) was kept on Kali, the victim, Splunk and
 Wazuh, although working snapshots are normally deleted (D12).
