@@ -1,0 +1,229 @@
+<!--
+  Wazuh rules of soc-home-lab, written by hand for Wazuh 4.14.7 (PLAN.md Phase 3).
+  Runs on: Wazuh VM, as /var/ossec/etc/rules/soc_lab_rules.xml (runbook docs/lab/12-detections.md).
+
+  IDs 100100-100199, one block of ten per technique:
+  T1110.001 100110, T1059.001 100120, T1136.001 100130, T1547.001 100140, T1053.005 100150,
+  T1003.001 100160, T1685.005 100170.
+
+  How the parents were chosen. Wazuh walks a tree: under a matching rule it tries the children, and
+  the first child that matches decides which branch is followed. Only the last rule of that path
+  alerts. A project rule that hangs only under the general Sysmon or Security rule can therefore
+  lose to a stock rule beside it. So each rule names in if_sid the general rule and the stock rules
+  that can take the same event first; the comment "Takes over" lists the stock rules that would
+  have alerted instead. Two of them have level 0 and are tried before every other rule: 92069
+  (parent process WmiPrvSE.exe) and 92300 (Run keys); 92028 (a script name in a PowerShell command)
+  has level 0 too.
+  A project rule never has a lower level than a stock rule it takes over.
+  Which stock rule fires without this file is recorded per run as builtin_alerts in the mapping.
+
+  How the patterns were written. Event text keeps its JSON escapes: a path has two backslashes
+  between its parts and a quote is written with a backslash (docs/lab/field-check.md). In pcre2 one
+  backslash is written as two, so two of them are four. Process rules match originalFileName, the
+  name in the version resource, which a renamed copy keeps. A program without a version resource is
+  missed here, while the Sigma rules also match the path (fields of one Wazuh rule are joined with
+  AND, there is no OR between two fields).
+
+  Descriptions hold no event data, so an alert list shows no user name, address or path.
+-->
+<group name="soc_home_lab,">
+
+  <!-- T1110.001 Password Guessing =========================================================== -->
+
+  <!-- Sigma: t1110_001_failed_network_logon. Security 4625 over the network.
+       Takes over: 60122 (level 5) for logon type 3. The group authentication_failed is kept, so the
+       stock burst rule 60204 still counts these events. -->
+  <rule id="100110" level="5">
+    <if_sid>60122</if_sid>
+    <field name="win.system.eventID">^4625$</field>
+    <field name="win.eventdata.logonType">^3$</field>
+    <options>no_full_log</options>
+    <description>soc-home-lab: failed network logon</description>
+    <group>authentication_failed,</group>
+    <mitre>
+      <id>T1110.001</id>
+    </mitre>
+  </rule>
+
+  <!-- Sigma: t1110_001_failed_network_logon_burst. Ten matches of 100110 from one address in five
+       minutes. Takes over: 60204 (level 10, fewer failures in 240 seconds) from the tenth failure
+       on. Level 12 places this rule before 60204; the failures that 60204 has already reported may
+       not count here, so the burst may need more than ten failures (to check in the real run). -->
+  <rule id="100111" level="12" frequency="10" timeframe="300">
+    <if_matched_sid>100110</if_matched_sid>
+    <same_field>win.eventdata.ipAddress</same_field>
+    <options>no_full_log</options>
+    <description>soc-home-lab: burst of failed network logons from one address</description>
+    <group>authentication_failures,</group>
+    <mitre>
+      <id>T1110.001</id>
+    </mitre>
+  </rule>
+
+  <!-- T1059.001 PowerShell =================================================================== -->
+
+  <!-- Sigma: t1059_001_powershell_encoded_command. Sysmon 1.
+       Takes over: 92057 (level 12, only when PowerShell starts PowerShell), 92032 (level 3, child of
+       cmd /c), 92021 (level 3), 92027 (level 4), 92070 (level 6) and 92071 (level 12).
+       Level 12 because of 92057. -->
+  <rule id="100120" level="12">
+    <if_sid>61603, 92021, 92027, 92028, 92032, 92057, 92069, 92070, 92071</if_sid>
+    <field name="win.eventdata.originalFileName" type="pcre2">(?i)^(?:PowerShell\.EXE|pwsh\.dll)$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)\s-(?:e|ec|en|enc|enco|encod|encode|encoded|encodedc|encodedco|encodedcom|encodedcomm|encodedcomma|encodedcomman|encodedcommand)\s</field>
+    <options>no_full_log</options>
+    <description>soc-home-lab: PowerShell started with an encoded command</description>
+    <mitre>
+      <id>T1059.001</id>
+    </mitre>
+  </rule>
+
+  <!-- T1136.001 Create Account: Local Account ================================================ -->
+
+  <!-- Sigma: t1136_001_local_account_created. Security 4720.
+       Takes over: 60109 (level 8), which also covers an account that is enabled (4722). -->
+  <rule id="100130" level="8">
+    <if_sid>60109</if_sid>
+    <field name="win.system.eventID">^4720$</field>
+    <options>no_full_log</options>
+    <description>soc-home-lab: user account created</description>
+    <group>adduser,account_changed,</group>
+    <mitre>
+      <id>T1136.001</id>
+    </mitre>
+  </rule>
+
+  <!-- Sigma: t1136_001_net_user_add. Sysmon 1. net.exe starts net1.exe, so one command alerts twice.
+       Takes over: 92031, 92032, 92033, 92036, 92039 (level 3) and 92040 (level 12, the stock rule
+       for the same command). Level 12 because of 92040. The three conditions on the command line are
+       one pattern with lookaheads, because they concern one field. -->
+  <rule id="100131" level="12">
+    <if_sid>61603, 92031, 92032, 92033, 92036, 92039, 92040, 92069</if_sid>
+    <field name="win.eventdata.originalFileName" type="pcre2">(?i)^net1?\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)^(?=.*\suser\s)(?=.*\s/add)(?!.*\s/domain)</field>
+    <options>no_full_log</options>
+    <description>soc-home-lab: user account added with net.exe</description>
+    <mitre>
+      <id>T1136.001</id>
+    </mitre>
+  </rule>
+
+  <!-- T1547.001 Registry Run Keys ============================================================ -->
+
+  <!-- Sigma: t1547_001_run_key_set. Sysmon 13.
+       Takes over: 92302 (level 6, Run key written by reg.exe). 92300 has level 0 and covers every
+       Run key: a rule beside it would never be reached. Left alone on purpose: 92301 and 92303
+       (level 12: a script or a remote access tool as value) are more specific and alert first. -->
+  <rule id="100140" level="8">
+    <if_sid>61615, 92300, 92302</if_sid>
+    <field name="win.eventdata.targetObject" type="pcre2">(?i)\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\(?:Run|RunOnce|Policies\\\\Explorer\\\\Run)\\\\</field>
+    <options>no_full_log</options>
+    <description>soc-home-lab: value set under a registry Run key</description>
+    <mitre>
+      <id>T1547.001</id>
+    </mitre>
+  </rule>
+
+  <!-- T1053.005 Scheduled Task =============================================================== -->
+
+  <!-- Sigma: t1053_005_schtasks_create. Sysmon 1.
+       Takes over: 92032 (level 3, child of cmd /c) and 92004 (level 4, PowerShell starts a command
+       that names \cmd.exe, as the task of the Atomic test does). -->
+  <rule id="100150" level="8">
+    <if_sid>61603, 92004, 92032, 92069</if_sid>
+    <field name="win.eventdata.originalFileName" type="pcre2">(?i)^schtasks\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)\s[/-]create</field>
+    <options>no_full_log</options>
+    <description>soc-home-lab: scheduled task created with schtasks.exe</description>
+    <mitre>
+      <id>T1053.005</id>
+    </mitre>
+  </rule>
+
+  <!-- Sigma: t1053_005_task_registered. Security 4698.
+       Takes over: 60228 (level 4). -->
+  <rule id="100151" level="5">
+    <if_sid>60228</if_sid>
+    <field name="win.system.eventID">^4698$</field>
+    <options>no_full_log</options>
+    <description>soc-home-lab: scheduled task registered</description>
+    <mitre>
+      <id>T1053.005</id>
+    </mitre>
+  </rule>
+
+  <!-- T1003.001 LSASS Memory ================================================================= -->
+
+  <!-- Sigma: t1003_001_lsass_access. Sysmon 10, same access masks and filters.
+       Takes over: 92900 (level 12), which knows only the masks 0x1010 and 0x40. The field names of
+       event 10 are not in the field check yet (pipelines/unproven-fields.yaml). -->
+  <rule id="100160" level="12">
+    <if_sid>61612, 92900</if_sid>
+    <field name="win.eventdata.targetImage" type="pcre2">(?i)\\\\lsass\.exe$</field>
+    <field name="win.eventdata.grantedAccess" type="pcre2">(?i)^0x(?:1010|1038|1410|1418|1438|143a|1f0fff|1f1fff|1f2fff|1f3fff|1fffff)$</field>
+    <field name="win.eventdata.sourceImage" type="pcre2" negate="yes">(?i)^C:\\\\(?:Windows\\\\System32\\\\(?:csrss|wininit)\.exe$|ProgramData\\\\Microsoft\\\\Windows Defender\\\\Platform\\\\|Program Files\\\\Windows Defender\\\\)</field>
+    <options>no_full_log</options>
+    <description>soc-home-lab: LSASS process opened with memory read rights</description>
+    <mitre>
+      <id>T1003.001</id>
+    </mitre>
+  </rule>
+
+  <!-- Sigma: t1003_001_comsvcs_minidump. Sysmon 1.
+       Takes over: 92032 (level 3, child of cmd /c), 92066 (level 4) and 92076 (level 6). Left alone:
+       92081 (level 15, a file with a document extension and an ordinal). -->
+  <rule id="100161" level="12">
+    <if_sid>61603, 92032, 92066, 92069, 92076</if_sid>
+    <field name="win.eventdata.originalFileName" type="pcre2">(?i)^rundll32\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)^(?=.*comsvcs)(?=.*(?:MiniDump|#\+?24))</field>
+    <options>no_full_log</options>
+    <description>soc-home-lab: memory dump with comsvcs.dll</description>
+    <mitre>
+      <id>T1003.001</id>
+    </mitre>
+  </rule>
+
+  <!-- T1685.005 Clear Windows Event Logs (T1070.001 before) ==================== ================ -->
+
+  <!-- Sigma: t1685_005_security_log_cleared. Security 1102.
+       The stock rules reach this event on two paths, by the severity the agent reports: 60117
+       (level 9, audit success) and 63103 (level 5, information). 60017 (level 0) stands before the
+       first path and can end it, so it is a parent too. Takes over: 60117 and 63103. -->
+  <rule id="100170" level="12">
+    <if_sid>60017, 60117, 63103</if_sid>
+    <field name="win.system.eventID">^1102$</field>
+    <options>no_full_log</options>
+    <description>soc-home-lab: Security event log cleared</description>
+    <group>logs_cleared,</group>
+    <mitre>
+      <id>T1685.005</id>
+    </mitre>
+  </rule>
+
+  <!-- Sigma: t1685_005_system_log_cleared. System 104 from the event log service. The stock parents
+       already check the channel and the provider. Takes over: 63104 (level 5). -->
+  <rule id="100171" level="8">
+    <if_sid>63104</if_sid>
+    <field name="win.system.eventID">^104$</field>
+    <options>no_full_log</options>
+    <description>soc-home-lab: event log cleared as reported in the System log</description>
+    <group>logs_cleared,</group>
+    <mitre>
+      <id>T1685.005</id>
+    </mitre>
+  </rule>
+
+  <!-- Sigma: t1685_005_wevtutil_clear. Sysmon 1.
+       Takes over: 92032 (level 3, child of cmd /c). -->
+  <rule id="100172" level="12">
+    <if_sid>61603, 92032, 92069</if_sid>
+    <field name="win.eventdata.originalFileName" type="pcre2">(?i)^wevtutil\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)\s(?:cl|clear-log)\s</field>
+    <options>no_full_log</options>
+    <description>soc-home-lab: event log cleared with wevtutil.exe</description>
+    <group>logs_cleared,</group>
+    <mitre>
+      <id>T1685.005</id>
+    </mitre>
+  </rule>
+
+</group>

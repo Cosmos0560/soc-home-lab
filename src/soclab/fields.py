@@ -1,9 +1,9 @@
-"""Which fields of the converted queries a real event has proved (PLAN.md D6).
+"""Which fields of the queries and Wazuh rules a real event has proved (PLAN.md D6).
 
 A query that names a field the SIEM does not have returns nothing and looks like a missed detection.
-So every field of every converted query must stand in the sanitized field-check evidence, or be
-listed in `pipelines/unproven-fields.yaml` with its rule and event. An entry that the evidence
-proves later is a finding too, so the list only ever holds what is still open."""
+So every field of every converted query and Wazuh rule must stand in the sanitized field-check
+evidence, or be listed in `pipelines/unproven-fields.yaml` with its rule and event. An entry that
+the evidence proves later is a finding too, so the list only ever holds what is still open."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from typing import Any, NamedTuple
 import yaml
 
 from soclab.findings import Finding
+from soclab.wazuh import event_id, read_rules
 
 CHECK = "field"
 UNPROVEN = "pipelines/unproven-fields.yaml"
@@ -32,7 +33,9 @@ _LUCENE_TERM = re.compile(r"([\w.]+):((?:\\.|[^\s()\\])*)")
 
 # Fields of the log record itself, independent of the event ID: one event proves them for all.
 # A field of the event data (process.executable, say) is proved only for the IDs it was seen in.
-ENVELOPE = frozenset({"EventCode", "Name", "index", "event.code", "winlog.provider_name"})
+ENVELOPE = frozenset(
+    {"EventCode", "Name", "index", "event.code", "winlog.provider_name", "data.win.system.eventID"}
+)
 
 
 class Use(NamedTuple):
@@ -61,7 +64,11 @@ def lucene_fields(query: str) -> dict[str, str]:
 
 
 READERS = {"splunk": (".spl", spl_fields), "elastic": (".lucene", lucene_fields)}
-EVENT_FIELD = {"splunk": "EventCode", "elastic": "event.code"}
+EVENT_FIELD = {
+    "splunk": "EventCode",
+    "elastic": "event.code",
+    "wazuh": "data.win.system.eventID",
+}
 
 
 def _named(field: str, value: str) -> str:
@@ -76,6 +83,15 @@ def query_uses(root: Path) -> Iterator[Use]:
             event = fields.get(EVENT_FIELD[siem], "")
             for field, value in fields.items():
                 yield Use(siem, _named(field, value), event, file.stem)
+
+
+def wazuh_uses(root: Path) -> Iterator[Use]:
+    """Every field of every rule under `wazuh/rules/`. In the exported alerts and archives a rule's
+    field `win.x` stands under `data`."""
+    rules, _ = read_rules(root)
+    for rule in rules.values():
+        for name in {*(field.name for field in rule.fields), *rule.same_fields}:
+            yield Use("wazuh", f"data.{name}", event_id(rule, rules), str(rule.id))
 
 
 def _flat(value: Any, path: str = "") -> Iterator[tuple[str, str]]:
@@ -109,7 +125,7 @@ class Proof:
 def unproven_uses(root: Path) -> set[Use]:
     proofs: dict[str, Proof] = {}
     unproven: set[Use] = set()
-    for use in query_uses(root):
+    for use in (*query_uses(root), *wazuh_uses(root)):
         if use.siem not in proofs:
             file = root / EVIDENCE.format(siem=use.siem)
             text = file.read_text(encoding="utf-8") if file.is_file() else ""

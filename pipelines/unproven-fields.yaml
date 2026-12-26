@@ -1,9 +1,9 @@
-# Fields of the converted queries that no event of evidence/_fieldcheck/ has proved (PLAN.md D6).
-# The field checks hold the events 1, 13 and 4625 only. Every entry is a name taken from the SIEM's
-# add-on or integration, not from an event: if it is wrong, the query returns nothing and looks like
-# a missed detection. `python -m soclab check` fails when a query uses a field that is neither in
-# the evidence nor listed here, and when the evidence proves an entry that is still listed.
-# A field that chooses a log is listed with its value (`source=...`).
+# Fields of the converted queries and of the Wazuh rules that no event of evidence/_fieldcheck/ has
+# proved (PLAN.md D6). The field checks hold the events 1, 13 and 4625 only. Every entry is a name
+# taken from the SIEM's add-on, integration or decoder, not from an event: if it is wrong, the rule
+# finds nothing and looks like a missed detection. `python -m soclab check` fails when a query or
+# rule uses a field that is neither in the evidence nor listed here, and when the evidence proves an
+# entry that is still listed. A field that chooses a log is listed with its value (`source=...`).
 schema: 1
 unproven:
   splunk:
@@ -22,3 +22,8 @@ unproven:
     # The System log.
     - {field: "data_stream.dataset=system.system", event: 104, rules: [t1685_005_system_log_cleared]}
     - {field: "winlog.channel=System", event: 104, rules: [t1685_005_system_log_cleared]}
+  wazuh:
+    # Sysmon 10, in rule 100160.
+    - {field: data.win.eventdata.sourceImage, event: 10, rules: [100160]}
+    - {field: data.win.eventdata.targetImage, event: 10, rules: [100160]}
+    - {field: data.win.eventdata.grantedAccess, event: 10, rules: [100160]}

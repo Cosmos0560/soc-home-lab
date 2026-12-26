@@ -18,6 +18,7 @@ from soclab.policy import check_policy
 from soclab.repo import checked_files
 from soclab.runbooks import check_runbooks
 from soclab.sigma_rules import check_sigma_rules
+from soclab.wazuh import check_wazuh_rules
 
 MAX_FILE_BYTES = 16 * 1024 * 1024
 
@@ -46,6 +47,7 @@ CHECKS: tuple[tuple[str, Callable[[Path], list[Finding]]], ...] = (
     ("mapping", check_mapping),
     ("sigma rules", check_sigma_rules),
     ("conversions", check_conversions),
+    ("wazuh rules", check_wazuh_rules),
     ("fields", check_fields),
     ("runbooks", check_runbooks),
     ("lab templates", check_lab_templates),
