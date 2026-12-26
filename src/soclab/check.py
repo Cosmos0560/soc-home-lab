@@ -15,6 +15,7 @@ from soclab.hygiene import BINARY_PROBE_BYTES, check_file, is_binary
 from soclab.labtemplates import check_lab_templates
 from soclab.mapping import check_mapping
 from soclab.policy import check_policy
+from soclab.references import check_references
 from soclab.repo import checked_files
 from soclab.runbooks import check_runbooks
 from soclab.sigma_rules import check_sigma_rules
@@ -45,6 +46,7 @@ def check_hygiene(root: Path) -> list[Finding]:
 CHECKS: tuple[tuple[str, Callable[[Path], list[Finding]]], ...] = (
     ("hygiene", check_hygiene),
     ("mapping", check_mapping),
+    ("references", check_references),
     ("sigma rules", check_sigma_rules),
     ("conversions", check_conversions),
     ("wazuh rules", check_wazuh_rules),

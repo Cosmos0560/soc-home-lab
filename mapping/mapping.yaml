@@ -1,9 +1,157 @@
 # Single source of truth (PLAN.md D8): technique -> procedure -> rules -> evidence -> write-up.
-# Checked by `python -m soclab check`. Entries arrive in Phase 3.
+# Checked by `python -m soclab check`.
+#
+# `not-run` means that no lab run has tested the rules yet. `writeup` stays null until one of the
+# three outcomes is something else (P3-5). `builtin_alerts` is filled from the exported alerts of a
+# run; an empty list says nothing about what a SIEM can detect without this project's rules.
 schema: 1
 attack:
   domain: enterprise-attack
   version: null  # confirmed by the owner in Phase 6
 atomics:
-  commit: null  # the owner's pinned atomic-red-team commit, Phase 3
-techniques: []
+  commit: 145712bc6e89d567245eb3219459e09f7cd8db16
+techniques:
+  - key: t1110-001-smb-password-guessing
+    technique: T1110.001
+    name: "Brute Force: Password Guessing"
+    tactics: [credential-access]
+    procedure:
+      kind: manual
+      runs_on: kali
+      runbook: docs/lab/procedures/t1110-001-smb-password-guessing.md
+      atomic: null
+    sigma:
+      - rules/sigma/t1110_001_failed_network_logon.yml
+      - rules/sigma/t1110_001_failed_network_logon_burst.yml
+    wazuh: [100110, 100111]
+    runs:
+      wazuh: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
+      splunk: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
+      elastic: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
+    writeup: null
+  - key: t1059-001-powershell-encoded-command
+    technique: T1059.001
+    name: "Command and Scripting Interpreter: PowerShell"
+    tactics: [execution]
+    procedure:
+      kind: atomic
+      runs_on: victim
+      runbook: docs/lab/procedures/t1059-001-powershell-encoded-command.md
+      atomic:
+        test_number: 17
+        test_name: "PowerShell Command Execution"
+        guid: a538de64-1c74-46ed-aa60-b995ed302598
+    sigma:
+      - rules/sigma/t1059_001_powershell_encoded_command.yml
+    wazuh: [100120]
+    runs:
+      wazuh: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
+      splunk: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
+      elastic: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
+    writeup: null
+  - key: t1136-001-local-account
+    technique: T1136.001
+    name: "Create Account: Local Account"
+    tactics: [persistence]
+    procedure:
+      kind: atomic
+      runs_on: victim
+      runbook: docs/lab/procedures/t1136-001-local-account.md
+      atomic:
+        test_number: 4
+        test_name: "Create a new user in a command prompt"
+        guid: 6657864e-0323-4206-9344-ac9cd7265a4f
+    sigma:
+      - rules/sigma/t1136_001_local_account_created.yml
+      - rules/sigma/t1136_001_net_user_add.yml
+    wazuh: [100130, 100131]
+    runs:
+      wazuh: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
+      splunk: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
+      elastic: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
+    writeup: null
+  - key: t1547-001-registry-run-key
+    technique: T1547.001
+    name: "Boot or Logon Autostart Execution: Registry Run Keys / Startup Folder"
+    tactics: [persistence, privilege-escalation]
+    procedure:
+      kind: atomic
+      runs_on: victim
+      runbook: docs/lab/procedures/t1547-001-registry-run-key.md
+      atomic:
+        test_number: 1
+        test_name: "Reg Key Run"
+        guid: e55be3fd-3521-4610-9d1a-e210e42dcf05
+    sigma:
+      - rules/sigma/t1547_001_run_key_set.yml
+    wazuh: [100140]
+    runs:
+      wazuh: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
+      splunk: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
+      elastic: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
+    writeup: null
+  - key: t1053-005-scheduled-task
+    technique: T1053.005
+    name: "Scheduled Task/Job: Scheduled Task"
+    tactics: [execution, persistence, privilege-escalation]
+    procedure:
+      kind: atomic
+      runs_on: victim
+      runbook: docs/lab/procedures/t1053-005-scheduled-task.md
+      atomic:
+        test_number: 2
+        test_name: "Scheduled task Local"
+        guid: 42f53695-ad4a-4546-abb6-7d837f644a71
+    sigma:
+      - rules/sigma/t1053_005_schtasks_create.yml
+      - rules/sigma/t1053_005_task_registered.yml
+    wazuh: [100150, 100151]
+    runs:
+      wazuh: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
+      splunk: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
+      elastic: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
+    writeup: null
+  - key: t1003-001-lsass-comsvcs
+    technique: T1003.001
+    name: "OS Credential Dumping: LSASS Memory"
+    tactics: [credential-access]
+    procedure:
+      kind: atomic
+      runs_on: victim
+      runbook: docs/lab/procedures/t1003-001-lsass-comsvcs.md
+      atomic:
+        test_number: 2
+        test_name: "Dump LSASS.exe Memory using comsvcs.dll"
+        guid: 2536dee2-12fb-459a-8c37-971844fa73be
+    sigma:
+      - rules/sigma/t1003_001_lsass_access.yml
+      - rules/sigma/t1003_001_comsvcs_minidump.yml
+    wazuh: [100160, 100161]
+    runs:
+      wazuh: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
+      splunk: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
+      elastic: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
+    writeup: null
+  # T1070.001 in older ATT&CK versions (P3-1).
+  - key: t1685-005-clear-event-logs
+    technique: T1685.005
+    name: "Disable or Modify Tools: Clear Windows Event Logs"
+    tactics: [defense-impairment]
+    procedure:
+      kind: atomic
+      runs_on: victim
+      runbook: docs/lab/procedures/t1685-005-clear-event-logs.md
+      atomic:
+        test_number: 1
+        test_name: "Clear Logs"
+        guid: e6abb60e-26b8-41da-8aae-0c35174b0967
+    sigma:
+      - rules/sigma/t1685_005_security_log_cleared.yml
+      - rules/sigma/t1685_005_system_log_cleared.yml
+      - rules/sigma/t1685_005_wevtutil_clear.yml
+    wazuh: [100170, 100171, 100172]
+    runs:
+      wazuh: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
+      splunk: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
+      elastic: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
+    writeup: null

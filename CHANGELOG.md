@@ -8,5 +8,6 @@
   evidence sanitizer, and sanitized field checks from Wazuh, Splunk and Elastic with a field-name table;
   `soclab check` also lints the runbooks and templates and compares evidence with its manifest.
 - Phase 3 (in progress): 13 Sigma rules; `python -m soclab convert` with committed Splunk and Elastic
-  conversions, a manifest and a drift check; a list of the event fields that no evidence proves yet. 13 hand-written
-  Wazuh rules with a structure check.
+  conversions, a manifest and a drift check; a list of the event fields that no evidence proves yet;
+  13 hand-written Wazuh rules; the mapping of all seven techniques (every outcome `not-run`), one
+  procedure per technique and the write-up template.
