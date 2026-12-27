@@ -29,6 +29,10 @@ and every attack has a SOC-style incident write-up that also says what was misse
 - The same picture as an ATT&CK Navigator layer: [navigator/soc-home-lab.layer.json](navigator/soc-home-lab.layer.json).
   Open it at https://mitre-attack.github.io/attack-navigator/ with "Open Existing Layer".
 
+![Parts of the ATT&CK matrix with the tested techniques in green and yellow](docs/images/navigator-layer.png)
+
+Parts of the layer: green means detected in three SIEMs, yellow in two.
+
 ## How it works
 
 ```mermaid

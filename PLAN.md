@@ -5,7 +5,8 @@ A13-A25 on 2026-11-12 (they replace the A13-A19 of 2026-11-11, see the changelog
 Phases 1 and 2 done (Phase 2 on 2026-12-26; its ten 2b-2 deviations accepted by the owner the same day).
 Phase 3 done on 2026-12-27; its owner decisions P3-1 to P3-6 are marked in the text below. Its eight
 content deviations were accepted by the owner on 2026-12-26, the one of the Splunk smoke run with the
-owner's lab report. Phase 4 is next.
+owner's lab report. Phases 4 and 5 done on 2026-12-27, and Phase 6 with the release v1.0.0; all their
+deviations are accepted by the owner (changelog, 2026-12-27).
 
 A detection-as-code repository for SOC L1 hiring managers. For each technique: one attack (an
 Atomic Red Team test, or one documented Kali procedure) -> one Sigma rule (sometimes two) ->
@@ -1184,7 +1185,7 @@ manual threshold steps, pixel review, A3: account lockout disabled on the victim
 Tests: navigator (score per outcome mix, colours, comments, drift); README block drift; claim
 table references exist.
 Owner lab tasks:
-- [ ] Load the layer in ATT&CK Navigator, confirm the current Enterprise ATT&CK version (Claude
+- [x] Load the layer in ATT&CK Navigator, confirm the current Enterprise ATT&CK version (Claude
       writes it into the mapping), take `evidence/navigator/01-layer.png` (cropped).
 - [ ] Final read of the README and write-ups.
 - [ ] `secret-scanner scan-git .` locally, push, confirm CI green, create the `v1.0.0` tag and
@@ -1414,7 +1415,7 @@ Deviations from PLAN.md: <list or "none">
   Owner decision on T1003.001: the Sigma rule `t1003_001_lsass_access` and Wazuh rule 100160 also match
   the Wazuh agent, which opens lsass.exe with 0x1fffff when its service starts (seen once in Wazuh and
   four times in Splunk). No rule changes now; the tuning is the first item of Phase 5.
-- 2026-12-27, Phase 4; changes (1) to (5) accepted by the owner on 2026-12-27, (6) to (8) awaiting acceptance:
+- 2026-12-27, Phase 4; accepted by the owner on 2026-12-27:
   (1) D18: the owner's screenshots arrived as JPEG data under the name `.png`. They were converted to real
   PNG files outside the sanitizer (same pixels, colour profile applied); the originals stay in `inbox/`. The
   sanitizer refuses a file that is not a PNG.
@@ -1423,7 +1424,7 @@ Deviations from PLAN.md: <list or "none">
   (3) D20: a timeline time may be up to two seconds before `start_utc`, because Wazuh stamps an event with
   its own clock. In the T1059.001 run that clock was up to a second behind the victim's.
   (4) Phase 5, first item, done early in the repository: the Sigma rule `t1003_001_lsass_access` and Wazuh
-  rule 100160 leave out the Wazuh agent. The tuned rules are not installed in the SIEMs yet.
+  rule 100160 leave out the Wazuh agent. The tuned rules were installed in the three SIEMs before the T1003.001 runs of Phase 5.
   (5) D12: in the Wazuh, Splunk and Elastic batches T1059.001, T1547.001 and T1053.005 ran in one victim session,
   without a revert in between. Their `run.yaml` files say so.
   (6) Runbook 11: the later Splunk exports were made with the REST endpoint `search/jobs/export` on the
@@ -1433,7 +1434,7 @@ Deviations from PLAN.md: <list or "none">
   Alerts page with all four alerts. No filter for the single rule was set.
   (8) Runbook 11: the Elastic alerts were also filtered by `kibana.alert.original_time`, because the alerts of
   three runs lie in one 20-minute window.
-- 2026-12-27, Phase 5, awaiting acceptance by the owner:
+- 2026-12-27, Phase 5; accepted by the owner on 2026-12-27:
   (1) D18: the limit for `evidence/` is 12 MiB instead of 8. The 22 runs need about 10 MB; cutting them down
   would have cost the events around the attack.
   (2) D16, D18: the Defender-on run has its own folder, `evidence/<technique-key>/<siem>-defender-on/`, beside
@@ -1443,8 +1444,10 @@ Deviations from PLAN.md: <list or "none">
   (4) D18: four files of events were cut to a narrower time window, or in the Defender-on run by event ID, with
   a script and not by a new export. The notes of these runs name the limits.
   (5) The Defender-on run has no screenshots.
-- 2026-12-27, Phase 6, awaiting acceptance by the owner:
+- 2026-12-27, Phase 6; accepted by the owner on 2026-12-27:
   (1) D25: `navigator` in the layer is 5.3.2, because the layer format requires the field. ATT&CK version 20
-  was read from attack.mitre.org by the owner's advisor; the owner confirms it by loading the layer.
+  was read from attack.mitre.org by the owner's advisor; the owner loaded the layer in the Navigator, and all
+  seven techniques showed the right colour.
   (2) The picture of the layer goes to `docs/images/navigator-layer.png`, not to `evidence/navigator/`: it is
-  drawn from the mapping and is not the evidence of a run.
+  drawn from the mapping and is not the evidence of a run. It is put together from three screenshots, because
+  the matrix does not fit on one.

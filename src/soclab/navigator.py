@@ -62,7 +62,7 @@ def layer(mapping: LabMapping) -> str:
         ],
         "gradient": {"colors": list(COLOURS), "minValue": 0, "maxValue": len(Siem)},
         "legendItems": [
-            {"label": f"detected in {count} of {len(Siem)} SIEMs", "color": colour}
+            {"label": f"{count} of {len(Siem)} SIEMs", "color": colour}
             for count, colour in enumerate(COLOURS)
         ],
     }

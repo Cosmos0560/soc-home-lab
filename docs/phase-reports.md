@@ -464,7 +464,7 @@ Built: evidence for 4 techniques x 3 SIEMs (T1136.001, T1059.001, T1547.001, T10
 Tests added: 50 (1381 -> 1431 in the full suite; PNG, write-ups, parity, field proof from technique runs, built-in groups)
 Real coverage: 99.87% (full gate on commit 7dff28d, Windows 3.13.14 and Linux; CI run 10 green)
 Known gaps: none of the 12 cells is not-detected; the limits of each rule are in the write-ups
-Deviations from PLAN.md: eight (changelog, 2026-12-27, Phase 4); (1) to (5) accepted, (6) to (8) awaiting acceptance
+Deviations from PLAN.md: eight (changelog, 2026-12-27, Phase 4); all accepted by the owner
 ```
 
 ## Phase 5: evidence and write-ups, part B (done, 2026-12-27)
@@ -474,7 +474,7 @@ Built: evidence for 3 techniques x 3 SIEMs + the Defender-on run, 3 write-ups, g
 Tests added: 3 (folder of the Defender-on run)
 Real coverage: see Phase 6; both phases are in one commit
 Known gaps: T1110.001 in Elastic is partial, because the threshold rule was made by hand (pySigma cannot convert the correlation to Lucene); no cell is not-detected or unsupported; missing rules: success after a burst of failures, and Defender's own detections (docs/parity.md, "Detection gaps")
-Deviations from PLAN.md: five (changelog, 2026-12-27, Phase 5), awaiting acceptance
+Deviations from PLAN.md: five (changelog, 2026-12-27, Phase 5), all accepted by the owner
 ```
 
 | Technique | Wazuh | Splunk | Elastic |
@@ -486,17 +486,18 @@ Deviations from PLAN.md: five (changelog, 2026-12-27, Phase 5), awaiting accepta
 The tuned LSASS rule was installed in the three SIEMs before the T1003.001 runs. All 21 cells have an outcome
 from a real run, and `pipelines/unproven-fields.yaml` is empty.
 
-## Phase 6: README, Navigator layer, v1.0.0 (repository part done, 2026-12-27)
+## Phase 6: README, Navigator layer, v1.0.0 (done, 2026-12-27)
 
 ```
 Built: Navigator layer with its command and drift check, README with the generated parity matrix and a checked claim table, CHANGELOG 1.0.0
 Tests added: 6, and 1 removed (navigator, README claims); the parity tests cover the README too
-Real coverage: 99.87% (Linux, Python 3.13, 1439 passed; Windows and CI: owner, before the tag)
+Real coverage: 99.87% (full gate on commit bb17235, Windows 3.13.14: 1431 passed, 8 skipped because no `sh` is on the PATH; Linux: 1439 passed; CI run 11 green)
 Known gaps: the list in docs/parity.md and the README's Limitations
-Deviations from PLAN.md: two (changelog, 2026-12-27, Phase 6), awaiting acceptance
+Deviations from PLAN.md: two (changelog, 2026-12-27, Phase 6), both accepted by the owner
 ```
 
 `pip-audit` on the pinned dependencies: no known vulnerabilities (2026-12-27).
 
-Open, for the owner: load the layer in the ATT&CK Navigator and save the picture, read the README and the
-write-ups, push, check that CI is green, tag `v1.0.0`, create the release.
+The owner loaded the layer in the ATT&CK Navigator: seven techniques, six green and T1110.001 yellow. A last
+check before the release found no private term, address or email in the files or in the whole Git history, and
+no broken link; the counts in the matrix were recomputed from the evidence and agree.

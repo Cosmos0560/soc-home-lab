@@ -210,19 +210,19 @@
   },
   "legendItems": [
     {
-      "label": "detected in 0 of 3 SIEMs",
+      "label": "0 of 3 SIEMs",
       "color": "#e8746a"
     },
     {
-      "label": "detected in 1 of 3 SIEMs",
+      "label": "1 of 3 SIEMs",
       "color": "#f2b56b"
     },
     {
-      "label": "detected in 2 of 3 SIEMs",
+      "label": "2 of 3 SIEMs",
       "color": "#f3e27a"
     },
     {
-      "label": "detected in 3 of 3 SIEMs",
+      "label": "3 of 3 SIEMs",
       "color": "#7fc97f"
     }
   ]
