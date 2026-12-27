@@ -1,0 +1,25 @@
+agent: elastic-agent
+checklist:
+  defender_lab_mode: true
+  nat_disconnected: true
+  only_this_agent_running: true
+  time_synced: true
+  ui_timezone_utc: true
+end_utc: '2026-12-27T09:14:42Z'
+failed_attempts: null
+notes: 'SIGMA - Value Set Under a Registry Run Key gave one alert. Deviation: run
+  in the same victim session as T1059.001, without a revert in between. The export
+  windows do not overlap. The two screenshots are cut from one picture that shows
+  all four alerts of the three runs of this session.'
+outcome_observed: detected
+procedure:
+  atomic_guid: e55be3fd-3521-4610-9d1a-e210e42dcf05
+  kind: atomic
+  runs_on: victim
+run_id: R-T1547.001-elastic-20261227T0914Z
+schema: 1
+siem: elastic
+start_utc: '2026-12-27T09:14:41Z'
+technique: T1547.001
+technique_key: t1547-001-registry-run-key
+time_source: atomic-execution-log

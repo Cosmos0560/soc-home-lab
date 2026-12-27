@@ -1,0 +1,26 @@
+agent: elastic-agent
+checklist:
+  defender_lab_mode: true
+  nat_disconnected: true
+  only_this_agent_running: true
+  time_synced: true
+  ui_timezone_utc: true
+end_utc: '2026-12-27T09:16:13Z'
+failed_attempts: null
+notes: 'SIGMA - Scheduled Task Created with schtasks.exe and SIGMA - Scheduled Task
+  Registered gave one alert each. Deviation: run in the same victim session as T1059.001,
+  without a revert in between. The export windows do not overlap. The run ended within
+  the second of start_utc, so end_utc is rounded up to the next second. The two screenshots
+  are cut from one picture that shows all four alerts of the three runs of this session.'
+outcome_observed: detected
+procedure:
+  atomic_guid: 42f53695-ad4a-4546-abb6-7d837f644a71
+  kind: atomic
+  runs_on: victim
+run_id: R-T1053.005-elastic-20261227T0916Z
+schema: 1
+siem: elastic
+start_utc: '2026-12-27T09:16:12Z'
+technique: T1053.005
+technique_key: t1053-005-scheduled-task
+time_source: atomic-execution-log

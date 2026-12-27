@@ -1,0 +1,23 @@
+agent: elastic-agent
+checklist:
+  defender_lab_mode: true
+  nat_disconnected: true
+  only_this_agent_running: true
+  time_synced: true
+  ui_timezone_utc: true
+end_utc: '2026-12-26T19:23:27Z'
+failed_attempts: null
+notes: SIGMA - Local Account Created gave one alert and SIGMA - User Account Added
+  with net.exe two, as expected.
+outcome_observed: detected
+procedure:
+  atomic_guid: 6657864e-0323-4206-9344-ac9cd7265a4f
+  kind: atomic
+  runs_on: victim
+run_id: R-T1136.001-elastic-20261226T1923Z
+schema: 1
+siem: elastic
+start_utc: '2026-12-26T19:23:20Z'
+technique: T1136.001
+technique_key: t1136-001-local-account
+time_source: atomic-execution-log

@@ -1,6 +1,6 @@
-"""The sanitizer, minimal slice (PLAN.md D18, Phase 2): the owner's JSON exports in `inbox/` become
-redacted, deterministic JSONL in `evidence/`, listed with hashes in `evidence/MANIFEST.yaml`.
-PNG screenshots are handled from Phase 4.
+"""The sanitizer (PLAN.md D18): the owner's JSON exports in `inbox/` become redacted, deterministic
+JSONL in `evidence/`, PNG screenshots lose every chunk that is not part of the picture, and each
+output file is listed with its hashes in `evidence/MANIFEST.yaml`.
 
 Every string value passes, in order: the local denylist, email addresses, Windows profile paths,
 domain SIDs (the RID is kept), machine GUIDs, the machine part of Sysmon process GUIDs, IPv6 and
@@ -30,6 +30,7 @@ from soclab import __version__
 from soclab.denylist import Denylist, load_denylist
 from soclab.hygiene import ALLOWED_PROFILE_NAMES, EMAIL, PROFILE_PATHS, check_text, starts
 from soclab.ids import Siem
+from soclab.png import MAX_PNG_BYTES, PngError, strip
 from soclab.policy import Policy, PolicyError, load_policy
 from soclab.runs import RunSchemaError, dump_run, parse_run
 
@@ -39,6 +40,7 @@ MANIFEST_SCHEMA = 1
 RUN_FILE = "run.yaml"
 EVENT_SUFFIXES = (".json", ".jsonl", ".ndjson")
 MAX_EVENTS = 100
+SCREENSHOT = re.compile(r"\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.png")
 MAX_JSONL_BYTES = 256 * 1024
 
 # Left boundaries come from `starts`, which also accepts a literal escape (`\\n`) before the value.
@@ -437,6 +439,7 @@ class _Plan:
     run_text: str
     run_source: bytes
     event_files: tuple[tuple[str, bytes], ...]
+    screenshots: tuple[tuple[str, bytes], ...]
 
 
 def _plan(root: Path, source: Path, out: Path, denylist: Denylist | None) -> _Plan:
@@ -459,6 +462,7 @@ def _plan(root: Path, source: Path, out: Path, denylist: Denylist | None) -> _Pl
         raise SanitizeError("a file name in the source contains a denylist term; rename it")
     run_source: bytes | None = None
     events: list[tuple[str, bytes]] = []
+    screenshots: list[tuple[str, bytes]] = []
     stems: set[str] = set()
     for path in files:
         if path.name == RUN_FILE:
@@ -469,7 +473,9 @@ def _plan(root: Path, source: Path, out: Path, denylist: Denylist | None) -> _Pl
             stems.add(path.stem)
             events.append((path.name, path.read_bytes()))
         elif path.suffix.lower() == ".png":
-            raise SanitizeError(f"{path.name}: PNG screenshots are handled from Phase 4")
+            if not SCREENSHOT.fullmatch(path.name):
+                raise SanitizeError(f"{path.name}: a screenshot is named NN-<slug>.png")
+            screenshots.append((path.name, path.read_bytes()))
         else:
             raise SanitizeError(f"a file of type '{path.suffix or 'none'}' is not supported")
     if run_source is None:
@@ -484,7 +490,13 @@ def _plan(root: Path, source: Path, out: Path, denylist: Denylist | None) -> _Pl
     if record.siem is not siem or record.technique_key != key:
         raise SanitizeError(f"{RUN_FILE}: `technique_key` and `siem` must match the source folder")
     return _Plan(
-        key, siem, f"{EVIDENCE_DIR}/{key}/{siem.value}", run_text, run_source, tuple(events)
+        key,
+        siem,
+        f"{EVIDENCE_DIR}/{key}/{siem.value}",
+        run_text,
+        run_source,
+        tuple(events),
+        tuple(screenshots),
     )
 
 
@@ -533,6 +545,8 @@ def sanitize(root: Path, source: Path, out: Path) -> list[OutputFile]:
                 f"{name}: the sanitized file is larger than 256 KiB; narrow the export"
             )
         outputs[f"{Path(name).stem}.jsonl"] = (body, data, len(events), redactor.counts - before)
+    for name, data in plan.screenshots:
+        outputs[name] = _screenshot(name, data)
     before = Counter(redactor.counts)
     run_data = redactor.clean(yaml.safe_load(plan.run_text))
     _verify(redactor, known, f"{plan.out_relative}/{RUN_FILE}", run_data)
@@ -545,6 +559,16 @@ def sanitize(root: Path, source: Path, out: Path) -> list[OutputFile]:
         ) from None
     outputs[RUN_FILE] = (run_body.encode("utf-8"), plan.run_source, 0, redactor.counts - before)
     return _write(root, plan, policy, outputs)
+
+
+def _screenshot(name: str, data: bytes) -> tuple[bytes, bytes, int, Counter[str]]:
+    try:
+        body, dropped = strip(data)
+    except PngError as error:
+        raise SanitizeError(f"{name}: {error}") from None
+    if len(body) > MAX_PNG_BYTES:
+        raise SanitizeError(f"{name}: larger than 400 KiB; crop the screenshot")
+    return body, data, 0, Counter({"png_chunk": dropped})
 
 
 def _verify(redactor: Redactor, known: KnownIdentifiers, path: str, value: Any) -> None:

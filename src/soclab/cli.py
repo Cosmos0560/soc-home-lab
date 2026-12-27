@@ -14,6 +14,7 @@ from sigma.exceptions import SigmaError
 from soclab import __version__
 from soclab.check import run_checks
 from soclab.convert import ConversionError, convert
+from soclab.parity import PARITY_PATH, ParityError, write_parity
 from soclab.repo import RepositoryError
 from soclab.sanitize import SanitizeError, sanitize
 
@@ -24,7 +25,6 @@ EXIT_USAGE = 2
 # Subcommands planned for later phases (PLAN.md section 4); each refuses until it exists.
 LATER = {
     "navigator": "Phase 6",
-    "report": "Phase 4",
 }
 
 
@@ -37,11 +37,13 @@ def _parser() -> argparse.ArgumentParser:
     make = commands.add_parser("convert", help="regenerate conversions/ from rules/sigma/")
     make.add_argument("--root", type=Path, default=Path(), help="repository root (default: .)")
     clean = commands.add_parser(
-        "sanitize", help="sanitize one run folder from inbox/ into evidence/ (JSON exports only)"
+        "sanitize", help="sanitize one run folder from inbox/ into evidence/"
     )
     clean.add_argument("source", type=Path, help="inbox/<technique-key>/<siem>")
     clean.add_argument("--out", type=Path, required=True, help="evidence/<technique-key>/<siem>")
     clean.add_argument("--root", type=Path, default=Path(), help="repository root (default: .)")
+    report = commands.add_parser("report", help="regenerate the matrix in docs/parity.md")
+    report.add_argument("--root", type=Path, default=Path(), help="repository root (default: .)")
     for name, phase in LATER.items():
         commands.add_parser(name, help=f"not implemented yet ({phase})")
     return parser
@@ -91,6 +93,16 @@ def _sanitize(root: Path, source: Path, target: Path, out: TextIO, err: TextIO) 
     return EXIT_OK
 
 
+def _report(root: Path, out: TextIO, err: TextIO) -> int:
+    try:
+        write_parity(root)
+    except ParityError as error:
+        print(f"soclab report: {error}", file=err)
+        return EXIT_FINDINGS
+    print(f"wrote {PARITY_PATH}", file=out)
+    return EXIT_OK
+
+
 def main(
     argv: Sequence[str] | None = None, *, out: TextIO | None = None, err: TextIO | None = None
 ) -> int:
@@ -106,5 +118,7 @@ def main(
         return _convert(args.root, stdout, stderr)
     if args.command == "sanitize":
         return _sanitize(args.root, args.source, args.out, stdout, stderr)
+    if args.command == "report":
+        return _report(args.root, stdout, stderr)
     print(f"soclab {args.command}: not implemented yet ({LATER[args.command]})", file=stderr)
     return EXIT_USAGE

@@ -19,6 +19,7 @@ import yaml
 from soclab import cli
 from soclab.denylist import load_denylist
 from soclab.ids import Siem
+from soclab.png import MAX_PNG_BYTES
 from soclab.policy import load_policy
 from soclab.sanitize import (
     MANIFEST_PATH,
@@ -29,6 +30,7 @@ from soclab.sanitize import (
     sanitize,
 )
 from tests.helpers import PROJECT_ROOT, joined
+from tests.test_png import CLEAN, chunk
 
 RUN_EXAMPLE = (PROJECT_ROOT / "lab" / "run.yaml.example").read_text(encoding="utf-8")
 
@@ -467,7 +469,8 @@ def test_the_source_must_be_a_run_folder(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("name", "message"),
     [
-        ("01-alert.png", "01-alert.png: PNG screenshots are handled from Phase 4"),
+        ("01-alert.png", "01-alert.png: not a PNG file"),
+        ("Alert 1.png", "Alert 1.png: a screenshot is named NN-<slug>.png"),
         ("notes.txt", "a file of type '.txt' is not supported"),
         ("README", "a file of type 'none' is not supported"),
     ],
@@ -788,3 +791,28 @@ def test_the_atomic_test_account_survives_and_a_similar_name_does_not(tmp_path: 
     assert account in first["text"]
     assert PRIVATE_USER not in output_text(root)
     assert second["data"]["win"]["eventdata"]["targetUserName"].startswith("REDACTED_USER_")
+
+
+def test_a_screenshot_loses_everything_but_the_picture(tmp_path: Path) -> None:
+    root = make_root(tmp_path)
+    dirty = CLEAN[:-12] + chunk(b"tEXt", b"Author\0" + PRIVATE_USER.encode()) + CLEAN[-12:]
+    source = write_inbox(root, {"01-alert.png": dirty})
+    out = root / "evidence" / "_fieldcheck" / source.name
+    results = {Path(item.path).name: item for item in sanitize(root, source, out)}
+    assert (out / "01-alert.png").read_bytes() == CLEAN
+    assert results["01-alert.png"].redactions == {"png_chunk": 1}
+
+
+def test_a_large_screenshot_is_refused(tmp_path: Path) -> None:
+    root = make_root(tmp_path)
+    large = CLEAN[:-12] + chunk(b"IDAT", bytes(MAX_PNG_BYTES)) + CLEAN[-12:]
+    source = write_inbox(root, {"01-alert.png": large})
+    assert refusal(root, source) == "01-alert.png: larger than 400 KiB; crop the screenshot"
+
+
+def test_a_built_in_group_is_not_a_user_name() -> None:
+    redactor = Redactor(load_policy(PROJECT_ROOT), None, Siem.WAZUH)
+    path = joined("C:", "\\", "Users", "\\", "Public")
+    event = {"TargetUserName": "Users", "other": {"TargetUserName": "None"}, "path": path}
+    redactor.discover([event])
+    assert redactor.clean(event) == event

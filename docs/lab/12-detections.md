@@ -41,20 +41,24 @@ the Wazuh "Password management" page for version 4.14.7.
 ## 2. Wazuh: install the rules
 
 First look for stock rules that could compete with the project's rules and that Claude has not seen.
-The rules were written against seven stock files; this lists every stock file that refers to the same
-parents:
+This lists every stock file that refers to the same parents:
 
 Runs on: Wazuh VM
 ```bash
 sudo grep -rlE 'sysmon_event1<|sysmon_event_10<|sysmon_event_13<|<if_sid>[^<]*(61603|61612|61615|60109|60117|60122|60228|63103|63104)' /var/ossec/ruleset/rules/
 ```
 
-Expected: `0595-win-sysmon_rules.xml`, `0800-sysmon_id_1.xml`, `0860-sysmon_id_13.xml` and
-`0945-sysmon_id_10.xml`. Report the name of any other file.
+Expected: `0595-win-sysmon_rules.xml`, `0800-sysmon_id_1.xml`, `0860-sysmon_id_13.xml`,
+`0945-sysmon_id_10.xml`, and three files that were read later, from a copy of the 4.14.7 ruleset. They
+do not take an event of the project's tests:
 
-A review of the 4.14.7 ruleset by the owner's advisor found three more files that refer to the same
-parents: 0330, 0910 and 0999. They do not seem to compete with the project's rules (old field names,
-Exchange, a list of malicious addresses). This was not checked by Claude and is not confirmed on the VM.
+- `0330-sysmon_rules.xml`: its rules ask for the old field names `sysmon.image` and `sysmon.parentImage`,
+  which the agent's events do not have.
+- `0910-ms-exchange-proxylogon_rules.xml`: 91000 needs the parent process `UMWorkerProcess.exe`, 91006 and
+  91007 need an Exchange snap-in or a TCP client in the PowerShell command line.
+- `0999-malicious-ioc-rules.xml`: 99919 needs a failed logon from an address on a list of malicious ones.
+
+Report the name of any other file.
 
 Copy the rule file to the VM:
 

@@ -11,6 +11,7 @@ import yaml
 
 from soclab.mapping import MAPPING_PATH, LabMapping, Outcome, Technique, parse_mapping
 from soclab.references import WRITEUP_TEMPLATE, check_references
+from soclab.runs import parse_run
 from tests.helpers import PROJECT_ROOT
 
 COMMIT = "145712bc6e89d567245eb3219459e09f7cd8db16"
@@ -45,14 +46,21 @@ def procedure(entry: Technique) -> str:
 
 
 @pytest.mark.reads_repository
-def test_the_mapping_has_the_seven_techniques_and_no_outcome_yet() -> None:
+def test_the_mapping_has_the_seven_techniques_and_the_outcomes_of_their_runs() -> None:
     mapping = repository_mapping()
     assert check_references(PROJECT_ROOT) == []
     assert mapping.atomics_commit == COMMIT
     assert {entry.technique for entry in mapping.techniques} == {"T1110.001", *TESTS}
     for entry in mapping.techniques:
-        assert {run.outcome for run in entry.runs.values()} == {Outcome.NOT_RUN}
-        assert entry.writeup is None
+        for run in entry.runs.values():
+            if run.evidence is None:
+                assert run.outcome is Outcome.NOT_RUN
+                continue
+            # The outcome and the run ID are those that the owner wrote down for that run.
+            record = parse_run(
+                (PROJECT_ROOT / run.evidence / "run.yaml").read_text(encoding="utf-8")
+            )
+            assert (run.outcome, run.run_id) == (record.outcome_observed, record.run_id)
 
 
 @pytest.mark.reads_repository

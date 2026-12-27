@@ -84,6 +84,15 @@ def test_a_proved_field_needs_no_entry(tmp_path: Path) -> None:
     assert check_fields(root) == []
 
 
+def test_a_technique_run_proves_fields_too(tmp_path: Path) -> None:
+    root = splunk_root(tmp_path, "EventCode=10 SourceImage=x", SEEN)
+    assert {use.field for use in unproven_uses(root)} == {"SourceImage"}
+    # A plain field with the name of the export's wrapper is not a wrapper.
+    event = {"EventCode": "10", "SourceImage": "x", "result": "success"}
+    write(root, "evidence/t1003-001-sample/splunk/events.jsonl", json.dumps(event) + "\n")
+    assert unproven_uses(root) == set()
+
+
 def test_an_unproven_field_is_found(tmp_path: Path) -> None:
     root = splunk_root(tmp_path, "EventCode=1 Imagge=x", SEEN)
     assert [finding.message for finding in check_fields(root)] == [

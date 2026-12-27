@@ -454,3 +454,17 @@ technique proves nothing until it reads that too.
    `TargetUserName` (`None` and `Users`), and the function registers it as a user name. It is then replaced
    everywhere: `C:\Users\` in the current directory of a process becomes `C:\REDACTED_USER_<n>\`. Seen in
    Wazuh and in Splunk. Nothing leaks, but the evidence is harder to read.
+
+## Phase 4: evidence and write-ups, part A (in progress, 2026-12-27)
+
+Not a phase report: the phase is open. This part was written by the owner's advisor, not in a Claude Code
+session.
+
+Done: PNG handling, the write-up and parity checks, `docs/evidence-handling.md`, `docs/parity.md`, the two
+code findings of the Phase 3 report, runbook 12 section 2, and the LSASS tuning of Phase 5 in the repository
+only. All 12 runs of this phase are done and sanitized: T1136.001, T1059.001, T1547.001 and T1053.005 were
+`detected` in Wazuh, Splunk and Elastic (12 of 21 cells), with four write-ups.
+
+Open before the phase is reported done: the full gate on Windows and in WSL on the committed code, the
+owner's approval of the three new write-ups, runbook 11 (the export commands that were really used), and the
+five-line report.

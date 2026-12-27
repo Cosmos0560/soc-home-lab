@@ -13,3 +13,7 @@
   procedure per technique, the write-up template, and runbook 12 (install the rules, smoke run).
   The rules are installed in all three SIEMs, and the T1136.001 smoke run was detected in each; its
   evidence follows in Phase 4.
+- Phase 4 (in progress): the sanitizer handles PNG screenshots; `soclab check` also reads the write-ups
+  and the parity matrix (`python -m soclab report` writes `docs/parity.md`); `docs/evidence-handling.md`;
+  evidence and incident write-ups of T1136.001, T1059.001, T1547.001 and T1053.005, each detected in all
+  three SIEMs. The field proof also reads the evidence of technique runs. The LSASS rules leave out the Wazuh agent.

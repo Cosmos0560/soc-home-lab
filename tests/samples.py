@@ -99,6 +99,7 @@ WEVTUTIL = "t1685_005_wevtutil_clear"
 SYSTEM_CLEARED = "t1685_005_system_log_cleared"
 BASE64 = "VwByAGkAdABlAA=="
 DEFENDER = "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4\\MsMpEng.exe"
+WAZUH_AGENT = "C:\\Program Files (x86)\\ossec-agent\\wazuh-agent.exe"
 DUMP = f'"{SYSTEM32}rundll32.exe" {SYSTEM32}comsvcs.dll, MiniDump 640 C:\\Temp\\a.dmp full'
 
 # (rule, event, does the rule match). The first line of each group is the shape of the Atomic test.
@@ -133,6 +134,8 @@ SAMPLES: list[tuple[str, Any, bool]] = [
     (LSASS, access("C:\\WINDOWS\\system32\\csrss.exe", "0x1fffff"), False),
     (LSASS, access("C:\\Temp\\csrss.exe", "0x1fffff"), True),
     (LSASS, access(DEFENDER, "0x1010"), False),
+    (LSASS, access(WAZUH_AGENT, "0x1fffff"), False),
+    (LSASS, access(WAZUH_AGENT.replace(" (x86)", ""), "0x1fffff"), True),
     (COMSVCS, process(SYSTEM32 + "rundll32.exe", DUMP), True),
     (COMSVCS, process(SYSTEM32 + "rundll32.exe", "rundll32 COMSVCS.DLL,#24 640 a full"), True),
     (COMSVCS, process("C:\\Temp\\r.exe", "r comsvcs.dll #+24 640 a", "RUNDLL32.EXE"), True),

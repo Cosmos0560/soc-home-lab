@@ -46,4 +46,463 @@ files:
     sanitizer: 0.1.0
     sha256: b55177d287b9063c7c37031a402ea0f1b7f483507c5f0f74a04b7c45e7f84b67
     source_sha256: 95c234dadb47b435078b084000645326a698ffb3bdc55b8c65a2b3ccd32c7c75
+  evidence/t1053-005-scheduled-task/elastic/01-alert.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      png_chunk: 1
+    sanitizer: 0.1.0
+    sha256: 3e8700748c7ef2aafc76c17e5faaed62ac44b75866e1c60b28b76cd35a3ee7a1
+    source_sha256: aa2584c909627637059c24cf89ae7f74ccddb203e11f711a446e6fdb1a956246
+  evidence/t1053-005-scheduled-task/elastic/02-query.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      png_chunk: 1
+    sanitizer: 0.1.0
+    sha256: 18692dfdcd9c0e49c080d24e0f3d780755d8ec33cca01688242fa9a461abf82e
+    source_sha256: 980fc310200b54d1ae64ac7afde89253fd1ac6c23be8eeb34d694571ec2e0fee
+  evidence/t1053-005-scheduled-task/elastic/alerts.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      dropped_field: 10
+      ip: 6
+      process_guid: 6
+      profile_path: 2
+      sid: 3
+    sanitizer: 0.1.0
+    sha256: 85edad791f13fa7e027b60c2c8950c0dfb1372028ba7092e15ae9bc731c0873f
+    source_sha256: a0cf9458fa651c567697ff951fec0e33e9cca1594c7d490f7abf66437a21bdee
+  evidence/t1053-005-scheduled-task/elastic/events.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      dropped_field: 10
+      ip: 6
+      process_guid: 6
+      profile_path: 2
+      sid: 3
+    sanitizer: 0.1.0
+    sha256: d065078287891f3262b68d4c10eec45f82b4970403b08e78b24b7634a0631e68
+    source_sha256: cf8ed30c8e4c88c95e9ed3f760816a1bde2da1e97ec6cd9fb88c6892c0ae08be
+  evidence/t1053-005-scheduled-task/elastic/run.yaml:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: 7975ce650488847ce32e123facee9a35c8c1c6660f4e62282047bf0d8a8aedd7
+    source_sha256: 1dff370104141fc1e8e16c6af9590929ae1e7b8ea3b1e0e508e5b1ebd2d3480f
+  evidence/t1053-005-scheduled-task/splunk/01-alert.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: 9f20ba5236c976ade091ec612d506c02dd48f46d9edb985a2d3fe4538e182394
+    source_sha256: 9f20ba5236c976ade091ec612d506c02dd48f46d9edb985a2d3fe4538e182394
+  evidence/t1053-005-scheduled-task/splunk/02-query.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: 1547bd63929fcfa81d6540e307125d3b55c916a8c3f60b40d60bcf6d665092cb
+    source_sha256: 1547bd63929fcfa81d6540e307125d3b55c916a8c3f60b40d60bcf6d665092cb
+  evidence/t1053-005-scheduled-task/splunk/alerts.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      process_guid: 11
+      profile_path: 4
+      sid: 3
+    sanitizer: 0.1.0
+    sha256: 6db82b49d17a38a4ff273315eaaa9a9972c17badedd4072b67361b3855093a50
+    source_sha256: bca7da11fc94e9b6772d5ddd6603628e33bb9c32b5165e4c87873aaa1e131b89
+  evidence/t1053-005-scheduled-task/splunk/events.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      dropped_field: 116
+      process_guid: 102
+      profile_path: 8
+      sid: 26
+    sanitizer: 0.1.0
+    sha256: 8101663e43edd3b641bd2f799d0ec260a51069a33cce1a1caf025358eebb7dac
+    source_sha256: 26a3704bf4d5a75e6f8c3db0267bd20f68923ecf68aec955bfc6e748ec9f2752
+  evidence/t1053-005-scheduled-task/splunk/run.yaml:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: df1c02c074c98aea8ccfa05ea0f7d58e17b20759d1de7bf19f50c4d8a3125cad
+    source_sha256: 56e2669a0e59322e3c1b4a46878072baf21b471176381f0c24cea70c37fda968
+  evidence/t1053-005-scheduled-task/wazuh/01-alert.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: 1815fa4ff406650140082395a7849c1b78837ee503b6b1722fcd2aeea7e09489
+    source_sha256: 1815fa4ff406650140082395a7849c1b78837ee503b6b1722fcd2aeea7e09489
+  evidence/t1053-005-scheduled-task/wazuh/02-query.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: 8d9bc157250234959b05329abfc7ec27a683bdcd8b0af1d263ae99f3412f301e
+    source_sha256: 8d9bc157250234959b05329abfc7ec27a683bdcd8b0af1d263ae99f3412f301e
+  evidence/t1053-005-scheduled-task/wazuh/alerts.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      dropped_field: 10
+      process_guid: 14
+      profile_path: 4
+      sid: 12
+    sanitizer: 0.1.0
+    sha256: b24a419074cae2fde5722542eb76f46fbe60f820b313e2007c38ca2d067d1b89
+    source_sha256: 1cd0f398b70868004243a85a61ceff2717583a527d86f6b08546bcda9ebb60aa
+  evidence/t1053-005-scheduled-task/wazuh/events.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      dropped_field: 36
+      process_guid: 144
+      profile_path: 8
+      sid: 32
+    sanitizer: 0.1.0
+    sha256: c0bd9e308fce9ce315586ee4abe4e611d079e984eb21ffd1aebeaf62e41eb296
+    source_sha256: 4e4d5b74498c150c6d41ce89a7f628657e0b937049e82fd2000006eab7bcfda7
+  evidence/t1053-005-scheduled-task/wazuh/run.yaml:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: f9e2a7c018a8dfa2a0fd85428c68621ebf03e19bee0d774664efa42ff9473660
+    source_sha256: b7c6a2468b03da6f84bfcb1a9f6e6a29ab2fb63783cecf6729168e366069d7a3
+  evidence/t1059-001-powershell-encoded-command/elastic/01-alert.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      png_chunk: 1
+    sanitizer: 0.1.0
+    sha256: 3e8700748c7ef2aafc76c17e5faaed62ac44b75866e1c60b28b76cd35a3ee7a1
+    source_sha256: aa2584c909627637059c24cf89ae7f74ccddb203e11f711a446e6fdb1a956246
+  evidence/t1059-001-powershell-encoded-command/elastic/02-query.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      png_chunk: 1
+    sanitizer: 0.1.0
+    sha256: 18692dfdcd9c0e49c080d24e0f3d780755d8ec33cca01688242fa9a461abf82e
+    source_sha256: 980fc310200b54d1ae64ac7afde89253fd1ac6c23be8eeb34d694571ec2e0fee
+  evidence/t1059-001-powershell-encoded-command/elastic/alerts.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      dropped_field: 5
+      ip: 3
+      process_guid: 6
+      profile_path: 2
+    sanitizer: 0.1.0
+    sha256: f351c442a7495af4ff55af6d1955a5206616967ed3d034bb941c1475f1318c39
+    source_sha256: 7f258ffced6f109af6c018d420595f39795c95ed22a0306d96731091fde874a8
+  evidence/t1059-001-powershell-encoded-command/elastic/events.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      dropped_field: 5
+      ip: 3
+      process_guid: 6
+      profile_path: 2
+    sanitizer: 0.1.0
+    sha256: 0d0ae5ad90440f6330481a140bce0a4dd17d1e8402c1432ff76096aa739ab0ba
+    source_sha256: 7bf3268a7a2d5a47d8a8ed2f6eb4c6cf328ce855821cca0b6086525bc146cecc
+  evidence/t1059-001-powershell-encoded-command/elastic/run.yaml:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: c467239027bebda25db6867ae9e2d1f3127e0e783cb865bddc38c81a399af40d
+    source_sha256: cc59b281b2159f48feb8ef9921483e58dc5d815a8468b1dbbed867c6666dba2b
+  evidence/t1059-001-powershell-encoded-command/splunk/01-alert.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: df1cad78606539bbdc9ac0a02877994253077f833ce277c83cf71a3ff23590f8
+    source_sha256: df1cad78606539bbdc9ac0a02877994253077f833ce277c83cf71a3ff23590f8
+  evidence/t1059-001-powershell-encoded-command/splunk/02-query.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: ee39824df9d9557cc42629ca1ddc203362f02197ab7e2fb35a2b062c7888c5df
+    source_sha256: ee39824df9d9557cc42629ca1ddc203362f02197ab7e2fb35a2b062c7888c5df
+  evidence/t1059-001-powershell-encoded-command/splunk/alerts.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      dropped_field: 4
+      process_guid: 11
+      profile_path: 4
+    sanitizer: 0.1.0
+    sha256: 813cae332ba54a922e757dd461b0fa5fecbb22d85ed4f55ba9730ba75bf72e1e
+    source_sha256: 53118f58591d1f55ff184780cc0b1676b055f6215439f79619a3fb9122db6c1c
+  evidence/t1059-001-powershell-encoded-command/splunk/events.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      dropped_field: 160
+      process_guid: 134
+      profile_path: 20
+      sid: 76
+    sanitizer: 0.1.0
+    sha256: ee1a95916bc68078336b1dcf4a573825f4a3db66d704e695e6c076181cecbaf6
+    source_sha256: 8add91699d4f86243aab90904cedbf9c8b628ab5c9068480ff398608ee2e1c3f
+  evidence/t1059-001-powershell-encoded-command/splunk/run.yaml:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: 0f9220702ed93956ddcda6db596535f88d0913abbc7fa8db8b36e9e0c7868a9c
+    source_sha256: ec76b7a30a1dd2d30f9aa6a3851a8f4bb3de88796128a9dbf24b626fa97cecc6
+  evidence/t1059-001-powershell-encoded-command/wazuh/01-alert.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: 174595a147685eb62a4d0a8ba32105f3a8d1f46ce71e3373e2fc4e74523abd6e
+    source_sha256: 174595a147685eb62a4d0a8ba32105f3a8d1f46ce71e3373e2fc4e74523abd6e
+  evidence/t1059-001-powershell-encoded-command/wazuh/02-query.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: d79b2eef6bcd7606f35220f150d88b69dca4d6a8ed79792684054fda39765499
+    source_sha256: d79b2eef6bcd7606f35220f150d88b69dca4d6a8ed79792684054fda39765499
+  evidence/t1059-001-powershell-encoded-command/wazuh/alerts.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      dropped_field: 7
+      process_guid: 18
+      profile_path: 6
+      sid: 2
+    sanitizer: 0.1.0
+    sha256: 2f3719479faea527c916f845a632c579b35408b3129ea53caef3e88ab70477f8
+    source_sha256: b3567e7637071e6cdd6863fcfc82e232f9fad2d2751c226046c40c1f51ebe0f8
+  evidence/t1059-001-powershell-encoded-command/wazuh/events.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      dropped_field: 61
+      process_guid: 168
+      profile_path: 28
+      sid: 32
+    sanitizer: 0.1.0
+    sha256: 353b8f393263b7595200f25b7ffabefd18d6acdee029c5bd51539b8974d20099
+    source_sha256: 3623dd790b5b47bacf7129337baa43496d3d4a75b2b73eab9c0a6e6ba1bee876
+  evidence/t1059-001-powershell-encoded-command/wazuh/run.yaml:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: ab2de457bcb4215a2216f40ac9e53cd848d797393532cbe72175928be40a6c23
+    source_sha256: 99fd5723604b7eab31288176d95932e5f45d4c178d8e1da711435812b2a8458a
+  evidence/t1136-001-local-account/elastic/01-alert.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: ad0f80bfe6bc24c21abe9290df893e4a1713cfd4a277c2de97d3cb71f2ca182a
+    source_sha256: ad0f80bfe6bc24c21abe9290df893e4a1713cfd4a277c2de97d3cb71f2ca182a
+  evidence/t1136-001-local-account/elastic/02-query.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: cadf497f0f2e301a1fd23158465748d9f63900a33f29385aaac4895b34a8f5f6
+    source_sha256: cadf497f0f2e301a1fd23158465748d9f63900a33f29385aaac4895b34a8f5f6
+  evidence/t1136-001-local-account/elastic/alerts.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      dropped_field: 15
+      ip: 9
+      process_guid: 12
+      profile_path: 4
+      sid: 6
+    sanitizer: 0.1.0
+    sha256: 25bbcbcee96ee5ef2933cd9015f7fbcf75642a95626e9b633075a49eaded7a7b
+    source_sha256: 5e11b47e8670f476b9ab2c55dcb13c2fe2a96528e726d84c3db6fb3d1d1d4705
+  evidence/t1136-001-local-account/elastic/events.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      dropped_field: 15
+      ip: 9
+      process_guid: 12
+      profile_path: 4
+      sid: 6
+    sanitizer: 0.1.0
+    sha256: 56590cfeb651d531bc4c6a25ab2251a04fc8e308a4f1cbf985e705cc350f8e44
+    source_sha256: af4ee24b172245574bb87c0c16a9bc5c1bf65153613f13d34ca8087c2cdac902
+  evidence/t1136-001-local-account/elastic/run.yaml:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: 8084456835a1aa94f427e957b3d639adf6fc8e7b5e8d0c1a14871f3e782b1fd7
+    source_sha256: f8e14ef9b4feb2718b05bc565c18f6cdc4af8a50ab97fa69ac55003f19fb2702
+  evidence/t1136-001-local-account/splunk/01-alert.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: df9d147c840d6dc0f101ae721b81a0ccb9eb885c28db02d69a8ae09facdfaf04
+    source_sha256: df9d147c840d6dc0f101ae721b81a0ccb9eb885c28db02d69a8ae09facdfaf04
+  evidence/t1136-001-local-account/splunk/02-query.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: c74cf16577ec5093069f8e3bea050fa58bf68f1180147d60ed138115375e8a14
+    source_sha256: c74cf16577ec5093069f8e3bea050fa58bf68f1180147d60ed138115375e8a14
+  evidence/t1136-001-local-account/splunk/alerts.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      process_guid: 22
+      profile_path: 8
+      sid: 7
+    sanitizer: 0.1.0
+    sha256: 3406f77899e3b25e74a5fc57202d0c67460e9b0a6066b56bbbe14577ec1161df
+    source_sha256: 9b08738a62a930cb0d6e289d8b146759dc4792e716333a304d20fb249a28f7e7
+  evidence/t1136-001-local-account/splunk/events.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      process_guid: 65
+      profile_path: 12
+      sid: 161
+    sanitizer: 0.1.0
+    sha256: 5052ef4d70b490f77648dbc36565f44c8475a0a5149c7bc4f8f712465bf3e8bd
+    source_sha256: 1bb7d6692f92d7087fc45252d25021e914fb45c2f69a2f2699a6ac3c787fe840
+  evidence/t1136-001-local-account/splunk/run.yaml:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: 67094f665ecc36d82f014c080873d250cdf21495b654a00a61468d39e812ac6a
+    source_sha256: 4a9f4da0b01e72323711421e37ced21ed7e4ae878c52dfbc378cb2613f805177
+  evidence/t1136-001-local-account/wazuh/01-alert.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: 9d4e15807641ae7e1973aa94e034f51785475f8b699c8bd7cbf1f1c754df7551
+    source_sha256: 9d4e15807641ae7e1973aa94e034f51785475f8b699c8bd7cbf1f1c754df7551
+  evidence/t1136-001-local-account/wazuh/02-query.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: 0c1076d5c5448bacce131af657764e9a2ea6353b82f0b604340dbfb1d3f83bf4
+    source_sha256: 0c1076d5c5448bacce131af657764e9a2ea6353b82f0b604340dbfb1d3f83bf4
+  evidence/t1136-001-local-account/wazuh/alerts.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      dropped_field: 12
+      process_guid: 18
+      profile_path: 6
+      sid: 28
+    sanitizer: 0.1.0
+    sha256: a51e6f8fdb8a2ece13ce90a031f35678ab077f9c04a0cfc83b49898174ce3899
+    source_sha256: 84a940af30e9506db72238b8d6dda31ca2e623e65fdbcc5c23db73f9de8e87ff
+  evidence/t1136-001-local-account/wazuh/events.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      dropped_field: 28
+      process_guid: 68
+      profile_path: 12
+      sid: 72
+    sanitizer: 0.1.0
+    sha256: 3d203c4aa084f42fa402fadb10bd01b071c64ca27563662ce32275f9de01298f
+    source_sha256: 6ce6a1cccbfa15bb6419d164363e7acdc39c1838875ea1a8bcd5a1010365871a
+  evidence/t1136-001-local-account/wazuh/run.yaml:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: 343333a889f5c108a6fb2afb18aa804d2b53ca85161046caaff9007718fc4b42
+    source_sha256: 053f33dad41a9a3e6973f0dedc55bdfec3efff51f84d389aad1f822de4743cf4
+  evidence/t1547-001-registry-run-key/elastic/01-alert.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      png_chunk: 1
+    sanitizer: 0.1.0
+    sha256: 3e8700748c7ef2aafc76c17e5faaed62ac44b75866e1c60b28b76cd35a3ee7a1
+    source_sha256: aa2584c909627637059c24cf89ae7f74ccddb203e11f711a446e6fdb1a956246
+  evidence/t1547-001-registry-run-key/elastic/02-query.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      png_chunk: 1
+    sanitizer: 0.1.0
+    sha256: 18692dfdcd9c0e49c080d24e0f3d780755d8ec33cca01688242fa9a461abf82e
+    source_sha256: 980fc310200b54d1ae64ac7afde89253fd1ac6c23be8eeb34d694571ec2e0fee
+  evidence/t1547-001-registry-run-key/elastic/alerts.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      dropped_field: 5
+      ip: 3
+      process_guid: 2
+      sid: 3
+    sanitizer: 0.1.0
+    sha256: 3f5d1deaa751ed770a911b76a4ed12f0bd28e4d59bd18ef05cd58d399d486e42
+    source_sha256: 5d43e77f8553dfefe123386707b7b75336360b31b06b631c39a6eeff1cb26ea6
+  evidence/t1547-001-registry-run-key/elastic/events.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      dropped_field: 5
+      ip: 3
+      process_guid: 2
+      sid: 3
+    sanitizer: 0.1.0
+    sha256: 8282776d3f1dab25ae930911ace792ac08bfb6eee0ed293303f8541dba17df0b
+    source_sha256: f9e46863a5e2f98c1498469f4bdc8848c238bd1c97f05b5a6f624aa0effa47e7
+  evidence/t1547-001-registry-run-key/elastic/run.yaml:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: 6da926ae8d44fe90125e72332c31d24e1f07cdddec74d9665aff97859f90539e
+    source_sha256: 3ff74668744fbf9103e9134e736ac6125d222ddf36ed3b645270a836d600aac8
+  evidence/t1547-001-registry-run-key/splunk/01-alert.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: 6f61e1048e3b5865793f02750d514266ecb1fd41795351fda9c65f7949208439
+    source_sha256: 6f61e1048e3b5865793f02750d514266ecb1fd41795351fda9c65f7949208439
+  evidence/t1547-001-registry-run-key/splunk/02-query.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: 3f0c86587cf2c82e7c2627fdf3add7e0a4fc9b53d2763ed673f4a7eda23edc58
+    source_sha256: 3f0c86587cf2c82e7c2627fdf3add7e0a4fc9b53d2763ed673f4a7eda23edc58
+  evidence/t1547-001-registry-run-key/splunk/alerts.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      process_guid: 4
+      sid: 5
+    sanitizer: 0.1.0
+    sha256: 4a74f931084704bccb2427f507af0663da62fdd54f388bbd5f8a3d83d5e5161d
+    source_sha256: 6ef987e4a381927479a6bed0826cedec129ca5f108e513ce788ec898f6422fb1
+  evidence/t1547-001-registry-run-key/splunk/events.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      process_guid: 150
+      profile_path: 8
+      sid: 53
+    sanitizer: 0.1.0
+    sha256: 266ac3edcd7aebc3ee09dbe6694a2cf1eeacded7a49ec14a97f72fbb619e54c0
+    source_sha256: f34bd15bea13d955b42271492c2c87c3f1ed2377cce13d30f2438534a798429d
+  evidence/t1547-001-registry-run-key/splunk/run.yaml:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: db492575471d6a806ace15b88872eddfe8104627ab767c738fc2064703adff71
+    source_sha256: 840e28436070601f688facd5fd9278663d3c7f3b6a15ab4525e30a8c1e187aaa
+  evidence/t1547-001-registry-run-key/wazuh/01-alert.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: 45ee6c628601b2eae419ce9ab6c95e0fbc35f586439da0be5d640d5be75cf238
+    source_sha256: 45ee6c628601b2eae419ce9ab6c95e0fbc35f586439da0be5d640d5be75cf238
+  evidence/t1547-001-registry-run-key/wazuh/02-query.png:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: 087aace69840156e0440e2d6f116019cfb5c1a4d582d8be6adf4166871decab4
+    source_sha256: 087aace69840156e0440e2d6f116019cfb5c1a4d582d8be6adf4166871decab4
+  evidence/t1547-001-registry-run-key/wazuh/alerts.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      dropped_field: 7
+      process_guid: 14
+      profile_path: 4
+      sid: 8
+    sanitizer: 0.1.0
+    sha256: 519ee51a59a68a7d3f73be5f8c640b3cd2df66062a0965d2330554697967b687
+    source_sha256: b5287fcf09642559ee5fd0a2113397f732fc80619bebf54ba59eb1485e005afd
+  evidence/t1547-001-registry-run-key/wazuh/events.jsonl:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions:
+      dropped_field: 24
+      process_guid: 92
+      profile_path: 12
+      sid: 28
+    sanitizer: 0.1.0
+    sha256: ba3ed507a786a2d628c122197880683b85f3d57f947fbb8b278a7d308987c225
+    source_sha256: 1b4f0fa7928f03650f92e9a23aa85d2b5b5b887ec9328d06d42f9102adb37a6b
+  evidence/t1547-001-registry-run-key/wazuh/run.yaml:
+    policy_sha256: 2493949047df85c1553935d190e918ac9744291a0d01f88cc128e8298393a417
+    redactions: {}
+    sanitizer: 0.1.0
+    sha256: f471b18f7404031606b5d40f34f92f955530e95216b19fcff3fc94845541ddea
+    source_sha256: 718743271dfbdc680685d0fad58b4dd334c41897e4be1e7a47f0d6276c65c6fd
 schema: 1

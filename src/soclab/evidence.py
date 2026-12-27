@@ -1,8 +1,7 @@
 """The evidence manifest check (PLAN.md D18, CLAUDE.md section 6.7): every file under `evidence/`
 is listed in `evidence/MANIFEST.yaml` with its sha256 and stays within the size limits, so nothing
-can be added or edited there except by the sanitizer.
-
-Brought forward from Phase 4, which adds the PNG chunk check and the write-up checks."""
+can be added or edited there except by the sanitizer. Only the sanitizer's file types are allowed,
+and a PNG holds nothing but the picture (`soclab.png`)."""
 
 from __future__ import annotations
 
@@ -14,6 +13,7 @@ from typing import Any
 import yaml
 
 from soclab.findings import Finding
+from soclab.png import problem
 from soclab.repo import checked_files
 from soclab.sanitize import (
     EVIDENCE_DIR,
@@ -67,6 +67,11 @@ def evidence_findings(root: Path, files: Iterable[str]) -> list[Finding]:
                 findings.append(Finding(path, 0, CHECK, "larger than 256 KiB"))
             if data.count(b"\n") > MAX_EVENTS:
                 findings.append(Finding(path, 0, CHECK, f"more than {MAX_EVENTS} events"))
+        elif path.endswith(".png"):
+            if (message := problem(data)) is not None:
+                findings.append(Finding(path, 0, CHECK, message))
+        elif not path.endswith("/run.yaml"):
+            findings.append(Finding(path, 0, CHECK, "not a file type that the sanitizer writes"))
     if total > MAX_EVIDENCE_BYTES:
         findings.append(Finding(EVIDENCE_DIR, 0, CHECK, "larger than 8 MiB in total"))
     return findings

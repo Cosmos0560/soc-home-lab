@@ -1,0 +1,23 @@
+agent: wazuh-agent
+checklist:
+  defender_lab_mode: true
+  nat_disconnected: true
+  only_this_agent_running: true
+  time_synced: true
+  ui_timezone_utc: true
+end_utc: '2026-12-26T14:56:13Z'
+failed_attempts: null
+notes: Rule 100130 fired once and rule 100131 twice, as expected. Rule 100160 fired
+  once at 14:44:05Z, before the run and outside the export window.
+outcome_observed: detected
+procedure:
+  atomic_guid: 6657864e-0323-4206-9344-ac9cd7265a4f
+  kind: atomic
+  runs_on: victim
+run_id: R-T1136.001-wazuh-20261226T1455Z
+schema: 1
+siem: wazuh
+start_utc: '2026-12-26T14:55:48Z'
+technique: T1136.001
+technique_key: t1136-001-local-account
+time_source: atomic-execution-log

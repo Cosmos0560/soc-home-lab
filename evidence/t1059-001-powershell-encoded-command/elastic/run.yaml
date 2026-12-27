@@ -1,0 +1,24 @@
+agent: elastic-agent
+checklist:
+  defender_lab_mode: true
+  nat_disconnected: true
+  only_this_agent_running: true
+  time_synced: true
+  ui_timezone_utc: true
+end_utc: '2026-12-27T09:13:11Z'
+failed_attempts: null
+notes: SIGMA - PowerShell Started with an Encoded Command gave one alert. The two
+  screenshots are cut from one picture that shows all four alerts of the three runs
+  of this session.
+outcome_observed: detected
+procedure:
+  atomic_guid: a538de64-1c74-46ed-aa60-b995ed302598
+  kind: atomic
+  runs_on: victim
+run_id: R-T1059.001-elastic-20261227T0913Z
+schema: 1
+siem: elastic
+start_utc: '2026-12-27T09:13:10Z'
+technique: T1059.001
+technique_key: t1059-001-powershell-encoded-command
+time_source: atomic-execution-log

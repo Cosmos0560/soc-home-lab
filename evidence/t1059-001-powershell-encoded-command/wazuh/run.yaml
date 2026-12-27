@@ -1,0 +1,23 @@
+agent: wazuh-agent
+checklist:
+  defender_lab_mode: true
+  nat_disconnected: true
+  only_this_agent_running: true
+  time_synced: true
+  ui_timezone_utc: true
+end_utc: '2026-12-26T21:22:25Z'
+failed_attempts: null
+notes: Rule 100120 fired 1 time(s). The export window starts at 21:22:16.500Z, before
+  start_utc, because the first export did not contain the process creation event.
+outcome_observed: detected
+procedure:
+  atomic_guid: a538de64-1c74-46ed-aa60-b995ed302598
+  kind: atomic
+  runs_on: victim
+run_id: R-T1059.001-wazuh-20261226T2122Z
+schema: 1
+siem: wazuh
+start_utc: '2026-12-26T21:22:17Z'
+technique: T1059.001
+technique_key: t1059-001-powershell-encoded-command
+time_source: atomic-execution-log

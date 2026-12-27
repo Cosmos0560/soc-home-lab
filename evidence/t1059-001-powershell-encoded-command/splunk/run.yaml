@@ -1,0 +1,24 @@
+agent: splunk-uf
+checklist:
+  defender_lab_mode: true
+  nat_disconnected: true
+  only_this_agent_running: true
+  time_synced: true
+  ui_timezone_utc: true
+end_utc: '2026-12-26T22:54:27Z'
+failed_attempts: null
+notes: PowerShell Started with an Encoded Command matched 1 event(s). The export window
+  of events.json is 22:54:26 to 22:54:27, because the full window is larger than the
+  size limits.
+outcome_observed: detected
+procedure:
+  atomic_guid: a538de64-1c74-46ed-aa60-b995ed302598
+  kind: atomic
+  runs_on: victim
+run_id: R-T1059.001-splunk-20261226T2254Z
+schema: 1
+siem: splunk
+start_utc: '2026-12-26T22:54:25Z'
+technique: T1059.001
+technique_key: t1059-001-powershell-encoded-command
+time_source: atomic-execution-log

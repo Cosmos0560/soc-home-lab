@@ -1,0 +1,24 @@
+agent: wazuh-agent
+checklist:
+  defender_lab_mode: true
+  nat_disconnected: true
+  only_this_agent_running: true
+  time_synced: true
+  ui_timezone_utc: true
+end_utc: '2026-12-26T21:24:23Z'
+failed_attempts: null
+notes: 'Rule 100150 fired 1 time(s). Rule 100151 fired 1 time(s). Deviation: run in
+  the same victim session as T1059.001, without a revert in between. The export windows
+  do not overlap.'
+outcome_observed: detected
+procedure:
+  atomic_guid: 42f53695-ad4a-4546-abb6-7d837f644a71
+  kind: atomic
+  runs_on: victim
+run_id: R-T1053.005-wazuh-20261226T2124Z
+schema: 1
+siem: wazuh
+start_utc: '2026-12-26T21:24:15Z'
+technique: T1053.005
+technique_key: t1053-005-scheduled-task
+time_source: atomic-execution-log

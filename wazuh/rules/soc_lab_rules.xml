@@ -153,14 +153,14 @@
 
   <!-- T1003.001 LSASS Memory ================================================================= -->
 
-  <!-- Sigma: t1003_001_lsass_access. Sysmon 10, same access masks and filters.
-       Takes over: 92900 (level 12), which knows only the masks 0x1010 and 0x40. The field names of
-       event 10 are not in the field check yet (pipelines/unproven-fields.yaml). -->
+  <!-- Sigma: t1003_001_lsass_access. Sysmon 10, same access masks and filters (the
+       Wazuh agent itself is filtered: it opens lsass.exe with 0x1fffff when its service starts).
+       Takes over: 92900 (level 12), which knows only the masks 0x1010 and 0x40. -->
   <rule id="100160" level="12">
     <if_sid>61612, 92900</if_sid>
     <field name="win.eventdata.targetImage" type="pcre2">(?i)\\\\lsass\.exe$</field>
     <field name="win.eventdata.grantedAccess" type="pcre2">(?i)^0x(?:1010|1038|1410|1418|1438|143a|1f0fff|1f1fff|1f2fff|1f3fff|1fffff)$</field>
-    <field name="win.eventdata.sourceImage" type="pcre2" negate="yes">(?i)^C:\\\\(?:Windows\\\\System32\\\\(?:csrss|wininit)\.exe$|ProgramData\\\\Microsoft\\\\Windows Defender\\\\Platform\\\\|Program Files\\\\Windows Defender\\\\)</field>
+    <field name="win.eventdata.sourceImage" type="pcre2" negate="yes">(?i)^C:\\\\(?:Windows\\\\System32\\\\(?:csrss|wininit)\.exe$|ProgramData\\\\Microsoft\\\\Windows Defender\\\\Platform\\\\|Program Files\\\\Windows Defender\\\\|Program Files [(]x86[)]\\\\ossec-agent\\\\wazuh-agent\.exe$)</field>
     <options>no_full_log</options>
     <description>soc-home-lab: LSASS process opened with memory read rights</description>
     <mitre>

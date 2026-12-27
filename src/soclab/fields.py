@@ -1,9 +1,10 @@
 """Which fields of the queries and Wazuh rules a real event has proved (PLAN.md D6).
 
 A query that names a field the SIEM does not have returns nothing and looks like a missed detection.
-So every field of every converted query and Wazuh rule must stand in the sanitized field-check
-evidence, or be listed in `pipelines/unproven-fields.yaml` with its rule and event. An entry that
-the evidence proves later is a finding too, so the list only ever holds what is still open."""
+So every field of every converted query and Wazuh rule must stand in the sanitized evidence of the
+field checks or of a technique run, or be listed in `pipelines/unproven-fields.yaml` with its rule
+and event. An entry that the evidence proves later is a finding too, so the list only ever holds
+what is still open."""
 
 from __future__ import annotations
 
@@ -20,7 +21,7 @@ from soclab.wazuh import event_id, read_rules
 
 CHECK = "field"
 UNPROVEN = "pipelines/unproven-fields.yaml"
-EVIDENCE = "evidence/_fieldcheck/{siem}/events.jsonl"
+EVIDENCE = "*/{siem}/events.jsonl"  # below evidence/
 
 # Fields that choose a log. Their name proves little, so they are proved together with their value.
 SELECTORS = frozenset({"source", "data_stream.dataset", "winlog.channel"})
@@ -103,14 +104,16 @@ def _flat(value: Any, path: str = "") -> Iterator[tuple[str, str]]:
 
 
 class Proof:
-    """The fields of one SIEM's field-check events, by event ID."""
+    """The fields of one SIEM's events, by event ID."""
 
     def __init__(self, siem: str, text: str) -> None:
         self.by_event: dict[str, set[str]] = {}
         for line in text.splitlines():
             record = json.loads(line)
-            record = record.get("result", record)
-            record = record.get("_source", record)
+            for wrapper in ("result", "_source"):
+                # A Splunk event can have a plain field `result`; only a mapping is a wrapper.
+                if isinstance(record.get(wrapper), dict):
+                    record = record[wrapper]
             values = dict(_flat(record))
             fields = set(values) | {_named(f, values[f]) for f in SELECTORS & set(values)}
             event = values.get(EVENT_FIELD[siem], "")
@@ -127,8 +130,8 @@ def unproven_uses(root: Path) -> set[Use]:
     unproven: set[Use] = set()
     for use in (*query_uses(root), *wazuh_uses(root)):
         if use.siem not in proofs:
-            file = root / EVIDENCE.format(siem=use.siem)
-            text = file.read_text(encoding="utf-8") if file.is_file() else ""
+            files = sorted((root / "evidence").glob(EVIDENCE.format(siem=use.siem)))
+            text = "".join(file.read_text(encoding="utf-8") for file in files)
             proofs[use.siem] = Proof(use.siem, text)
         if not proofs[use.siem].proves(use):
             unproven.add(use)

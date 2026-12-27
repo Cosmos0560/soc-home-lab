@@ -1,0 +1,25 @@
+agent: splunk-uf
+checklist:
+  defender_lab_mode: true
+  nat_disconnected: true
+  only_this_agent_running: true
+  time_synced: true
+  ui_timezone_utc: true
+end_utc: '2026-12-26T17:50:58Z'
+failed_attempts: null
+notes: 'Local Account Created matched one event and User Account Added with net.exe
+  two, as expected. Deviation: the victim was not reverted to S20-atomic-ready after
+  the Wazuh run. The account of that run had been removed, and its older events are
+  outside the export window.'
+outcome_observed: detected
+procedure:
+  atomic_guid: 6657864e-0323-4206-9344-ac9cd7265a4f
+  kind: atomic
+  runs_on: victim
+run_id: R-T1136.001-splunk-20261226T1750Z
+schema: 1
+siem: splunk
+start_utc: '2026-12-26T17:50:47Z'
+technique: T1136.001
+technique_key: t1136-001-local-account
+time_source: atomic-execution-log

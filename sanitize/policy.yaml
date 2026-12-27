@@ -40,6 +40,12 @@ allow:
     - WORKGROUP
     - Window Manager
     - Font Driver Host
+    # Built-in groups that stand in TargetUserName of the group events (4728, 4732): `None` is the
+    # primary group of a local account. Registered as a user name, `Users` would also be replaced in
+    # every `C:\Users\` path.
+    - None
+    - Users
+    - Administrators
   # Numbered built-in session accounts (Desktop Window Manager, User-Mode Font Driver).
   principal_patterns:
     - "DWM-[0-9]+"

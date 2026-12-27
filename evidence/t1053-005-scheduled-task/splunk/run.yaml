@@ -1,0 +1,27 @@
+agent: splunk-uf
+checklist:
+  defender_lab_mode: true
+  nat_disconnected: true
+  only_this_agent_running: true
+  time_synced: true
+  ui_timezone_utc: true
+end_utc: '2026-12-26T22:55:14Z'
+failed_attempts: null
+notes: 'Scheduled Task Created with schtasks.exe matched 1 event(s). Scheduled Task
+  Registered matched 1 event(s). The export window of events.json ends at 22:55:34,
+  because the full window has more than 100 events. Deviation: run in the same victim
+  session as T1059.001, without a revert in between. The export windows do not overlap.
+  The run ended within the second of start_utc, so end_utc is rounded up to the next
+  second.'
+outcome_observed: detected
+procedure:
+  atomic_guid: 42f53695-ad4a-4546-abb6-7d837f644a71
+  kind: atomic
+  runs_on: victim
+run_id: R-T1053.005-splunk-20261226T2255Z
+schema: 1
+siem: splunk
+start_utc: '2026-12-26T22:55:13Z'
+technique: T1053.005
+technique_key: t1053-005-scheduled-task
+time_source: atomic-execution-log

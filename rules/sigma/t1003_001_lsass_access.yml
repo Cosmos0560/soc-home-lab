@@ -5,12 +5,14 @@ description: >-
     A process opened lsass.exe with an access mask that allows reading its memory (Sysmon 10).
     The masks are usual combinations that contain PROCESS_VM_READ (0x10), up to full access; an
     unusual combination is missed. Two Windows processes that can open lsass.exe with full
-    access at boot, and the Defender engine, are filtered by path.
+    access at boot, the Defender engine, and the Wazuh agent, which does it when its service
+    starts, are filtered by path.
 references:
     - https://attack.mitre.org/techniques/T1003/001/
     - https://github.com/redcanaryco/atomic-red-team/blob/145712bc6e89d567245eb3219459e09f7cd8db16/atomics/T1003.001/T1003.001.md
 author: Otabek Yakubov
 date: 2026-12-26
+modified: 2026-12-27
 license: MIT
 tags:
     - attack.credential-access
@@ -41,6 +43,8 @@ detection:
         SourceImage|startswith:
             - 'C:\ProgramData\Microsoft\Windows Defender\Platform\'
             - 'C:\Program Files\Windows Defender\'
+    filter_wazuh_agent:
+        SourceImage: 'C:\Program Files (x86)\ossec-agent\wazuh-agent.exe'
     condition: selection and not 1 of filter_*
 falsepositives:
     - Other security products and monitoring agents

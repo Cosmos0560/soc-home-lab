@@ -1412,3 +1412,22 @@ Deviations from PLAN.md: <list or "none">
   Owner decision on T1003.001: the Sigma rule `t1003_001_lsass_access` and Wazuh rule 100160 also match
   the Wazuh agent, which opens lsass.exe with 0x1fffff when its service starts (seen once in Wazuh and
   four times in Splunk). No rule changes now; the tuning is the first item of Phase 5.
+- 2026-12-27, Phase 4; changes (1) to (5) accepted by the owner on 2026-12-27, (6) to (8) awaiting acceptance:
+  (1) D18: the owner's screenshots arrived as JPEG data under the name `.png`. They were converted to real
+  PNG files outside the sanitizer (same pixels, colour profile applied); the originals stay in `inbox/`. The
+  sanitizer refuses a file that is not a PNG.
+  (2) D18: the built-in groups `None`, `Users` and `Administrators` are on the policy's list of principals,
+  because group events name them in `TargetUserName`.
+  (3) D20: a timeline time may be up to two seconds before `start_utc`, because Wazuh stamps an event with
+  its own clock. In the T1059.001 run that clock was up to a second behind the victim's.
+  (4) Phase 5, first item, done early in the repository: the Sigma rule `t1003_001_lsass_access` and Wazuh
+  rule 100160 leave out the Wazuh agent. The tuned rules are not installed in the SIEMs yet.
+  (5) D12: in the Wazuh, Splunk and Elastic batches T1059.001, T1547.001 and T1053.005 ran in one victim session,
+  without a revert in between. Their `run.yaml` files say so.
+  (6) Runbook 11: the later Splunk exports were made with the REST endpoint `search/jobs/export` on the
+  Splunk VM and `| fields *`. For the T1547.001 run it gave the same 36 events as the export of Splunk Web.
+  Two windows of `events.json` are shorter than the runbook says, because of the size limits.
+  (7) D18: the Elastic screenshots of T1059.001, T1547.001 and T1053.005 are cut from one picture of the
+  Alerts page with all four alerts. No filter for the single rule was set.
+  (8) Runbook 11: the Elastic alerts were also filtered by `kibana.alert.original_time`, because the alerts of
+  three runs lie in one 20-minute window.
