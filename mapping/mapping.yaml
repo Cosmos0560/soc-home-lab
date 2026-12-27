@@ -1,13 +1,13 @@
 # Single source of truth (PLAN.md D8): technique -> procedure -> rules -> evidence -> write-up.
 # Checked by `python -m soclab check`.
 #
-# `not-run` means that no lab run has tested the rules yet. `writeup` stays null until one of the
-# three outcomes is something else (P3-5). `builtin_alerts` is filled from the exported alerts of a
+# `not-run` means that no lab run has tested the rules yet; since Phase 5 no cell has it.
+# T1003.001 has one more run, with Defender on, which is not a cell: evidence/<key>/elastic-defender-on. `builtin_alerts` is filled from the exported alerts of a
 # run; an empty list says nothing about what a SIEM can detect without this project's rules.
 schema: 1
 attack:
   domain: enterprise-attack
-  version: null  # confirmed by the owner in Phase 6
+  version: "20"  # v20.2 is the current version on attack.mitre.org (read on 2026-12-27)
 atomics:
   commit: 145712bc6e89d567245eb3219459e09f7cd8db16
 techniques:
@@ -25,10 +25,24 @@ techniques:
       - rules/sigma/t1110_001_failed_network_logon_burst.yml
     wazuh: [100110, 100111]
     runs:
-      wazuh: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
-      splunk: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
-      elastic: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
-    writeup: null
+      wazuh:
+        outcome: detected
+        evidence: evidence/t1110-001-smb-password-guessing/wazuh
+        run_id: R-T1110.001-wazuh-20261227T1116Z
+        builtin_alerts:
+          - "60137 Windows User Logoff"
+          - "92652 Successful Remote Logon Detected - User:\\labuser - NTLM authentication, possible pass-the-hash attack."
+      splunk:
+        outcome: detected
+        evidence: evidence/t1110-001-smb-password-guessing/splunk
+        run_id: R-T1110.001-splunk-20261227T1233Z
+        builtin_alerts: []
+      elastic:
+        outcome: partial
+        evidence: evidence/t1110-001-smb-password-guessing/elastic
+        run_id: R-T1110.001-elastic-20261227T1352Z
+        builtin_alerts: []
+    writeup: docs/incidents/t1110-001-smb-password-guessing.md
   - key: t1059-001-powershell-encoded-command
     technique: T1059.001
     name: "Command and Scripting Interpreter: PowerShell"
@@ -192,10 +206,27 @@ techniques:
       - rules/sigma/t1003_001_comsvcs_minidump.yml
     wazuh: [100160, 100161]
     runs:
-      wazuh: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
-      splunk: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
-      elastic: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
-    writeup: null
+      wazuh:
+        outcome: detected
+        evidence: evidence/t1003-001-lsass-comsvcs/wazuh
+        run_id: R-T1003.001-wazuh-20261227T1124Z
+        builtin_alerts:
+          - "67027 A process was created."
+          - "91815 Powershell executing process discovery"
+          - "91822 Powershell script used \"Invoke-command\" cmdlet to execute sub script"
+          - "92027 Powershell process spawned powershell instance"
+          - "92213 Executable file dropped in folder commonly used by malware"
+      splunk:
+        outcome: detected
+        evidence: evidence/t1003-001-lsass-comsvcs/splunk
+        run_id: R-T1003.001-splunk-20261227T1238Z
+        builtin_alerts: []
+      elastic:
+        outcome: detected
+        evidence: evidence/t1003-001-lsass-comsvcs/elastic
+        run_id: R-T1003.001-elastic-20261227T1355Z
+        builtin_alerts: []
+    writeup: docs/incidents/t1003-001-lsass-comsvcs.md
   # T1070.001 in older ATT&CK versions (P3-1).
   - key: t1685-005-clear-event-logs
     technique: T1685.005
@@ -215,7 +246,23 @@ techniques:
       - rules/sigma/t1685_005_wevtutil_clear.yml
     wazuh: [100170, 100171, 100172]
     runs:
-      wazuh: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
-      splunk: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
-      elastic: {outcome: not-run, evidence: null, run_id: null, builtin_alerts: []}
-    writeup: null
+      wazuh:
+        outcome: detected
+        evidence: evidence/t1685-005-clear-event-logs/wazuh
+        run_id: R-T1685.005-wazuh-20261227T1134Z
+        builtin_alerts:
+          - "61104 Service startup type was changed"
+          - "67027 A process was created."
+          - "92052 Windows command prompt started by an abnormal process"
+          - "92154 Process loaded taskschd.dll module. May be used to create delayed malware execution"
+      splunk:
+        outcome: detected
+        evidence: evidence/t1685-005-clear-event-logs/splunk
+        run_id: R-T1685.005-splunk-20261227T1242Z
+        builtin_alerts: []
+      elastic:
+        outcome: detected
+        evidence: evidence/t1685-005-clear-event-logs/elastic
+        run_id: R-T1685.005-elastic-20261227T1408Z
+        builtin_alerts: []
+    writeup: docs/incidents/t1685-005-clear-event-logs.md

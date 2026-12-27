@@ -178,6 +178,10 @@ The imported rules carry their ATT&CK technique as a tag only (`attack.t1136.001
 field of the rule and the ATT&CK coverage page stay empty for them: filling it needs data that the
 converter would download, and this project converts offline (PLAN.md P3-4).
 
+**Changing one rule later.** Importing the file again needs the overwrite option and touches all rules. For the
+tuning of `t1003_001_lsass_access` the owner changed only the query of that rule through Kibana's detection
+engine API (a PATCH with the content of the `.lucene` file). The rule stayed enabled.
+
 ## 5. Retake the three `siem-ready` snapshots
 
 With the rules installed and before any attack has run, shut each SIEM VM down and take the snapshot

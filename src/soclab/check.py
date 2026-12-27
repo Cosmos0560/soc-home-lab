@@ -14,8 +14,10 @@ from soclab.findings import Finding
 from soclab.hygiene import BINARY_PROBE_BYTES, check_file, is_binary
 from soclab.labtemplates import check_lab_templates
 from soclab.mapping import check_mapping
+from soclab.navigator import check_layer
 from soclab.parity import check_parity
 from soclab.policy import check_policy
+from soclab.readme import check_readme
 from soclab.references import check_references
 from soclab.repo import checked_files
 from soclab.runbooks import check_runbooks
@@ -59,6 +61,8 @@ CHECKS: tuple[tuple[str, Callable[[Path], list[Finding]]], ...] = (
     ("evidence", check_evidence),
     ("write-ups", check_writeups),
     ("parity", check_parity),
+    ("navigator", check_layer),
+    ("readme", check_readme),
 )
 
 

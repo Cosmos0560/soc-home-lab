@@ -93,4 +93,4 @@ def test_the_total_size_is_limited(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     monkeypatch.setattr(evidence, "MAX_EVIDENCE_BYTES", 5)
     content = {EVENTS: b"{}\n", RUN: b"a: 1\n"}
     files = write(tmp_path, {**content, MANIFEST_PATH: manifest(content)})
-    assert findings(tmp_path, files) == ["evidence: [evidence] larger than 8 MiB in total"]
+    assert findings(tmp_path, files) == ["evidence: [evidence] larger than 12 MiB in total"]

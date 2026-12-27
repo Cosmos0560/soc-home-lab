@@ -1,0 +1,229 @@
+{
+  "name": "soc-home-lab",
+  "description": "Detections tested by a real run in Wazuh, Splunk and Elastic. The score is the number of SIEMs that detected the technique.",
+  "domain": "enterprise-attack",
+  "versions": {
+    "navigator": "5.3.2",
+    "layer": "4.5",
+    "attack": "20"
+  },
+  "filters": {
+    "platforms": [
+      "Windows"
+    ]
+  },
+  "sorting": 0,
+  "hideDisabled": false,
+  "techniques": [
+    {
+      "techniqueID": "T1003",
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1053",
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1059",
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1110",
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1136",
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1547",
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1685",
+      "showSubtechniques": true
+    },
+    {
+      "techniqueID": "T1003.001",
+      "score": 3,
+      "comment": "wazuh: detected, splunk: detected, elastic: detected",
+      "enabled": true,
+      "metadata": [
+        {
+          "name": "procedure",
+          "value": "docs/lab/procedures/t1003-001-lsass-comsvcs.md"
+        },
+        {
+          "name": "write-up",
+          "value": "docs/incidents/t1003-001-lsass-comsvcs.md"
+        }
+      ],
+      "links": [
+        {
+          "label": "write-up",
+          "url": "https://github.com/Cosmos0560/soc-home-lab/blob/main/docs/incidents/t1003-001-lsass-comsvcs.md"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1053.005",
+      "score": 3,
+      "comment": "wazuh: detected, splunk: detected, elastic: detected",
+      "enabled": true,
+      "metadata": [
+        {
+          "name": "procedure",
+          "value": "docs/lab/procedures/t1053-005-scheduled-task.md"
+        },
+        {
+          "name": "write-up",
+          "value": "docs/incidents/t1053-005-scheduled-task.md"
+        }
+      ],
+      "links": [
+        {
+          "label": "write-up",
+          "url": "https://github.com/Cosmos0560/soc-home-lab/blob/main/docs/incidents/t1053-005-scheduled-task.md"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1059.001",
+      "score": 3,
+      "comment": "wazuh: detected, splunk: detected, elastic: detected",
+      "enabled": true,
+      "metadata": [
+        {
+          "name": "procedure",
+          "value": "docs/lab/procedures/t1059-001-powershell-encoded-command.md"
+        },
+        {
+          "name": "write-up",
+          "value": "docs/incidents/t1059-001-powershell-encoded-command.md"
+        }
+      ],
+      "links": [
+        {
+          "label": "write-up",
+          "url": "https://github.com/Cosmos0560/soc-home-lab/blob/main/docs/incidents/t1059-001-powershell-encoded-command.md"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1110.001",
+      "score": 2,
+      "comment": "wazuh: detected, splunk: detected, elastic: partial",
+      "enabled": true,
+      "metadata": [
+        {
+          "name": "procedure",
+          "value": "docs/lab/procedures/t1110-001-smb-password-guessing.md"
+        },
+        {
+          "name": "write-up",
+          "value": "docs/incidents/t1110-001-smb-password-guessing.md"
+        }
+      ],
+      "links": [
+        {
+          "label": "write-up",
+          "url": "https://github.com/Cosmos0560/soc-home-lab/blob/main/docs/incidents/t1110-001-smb-password-guessing.md"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1136.001",
+      "score": 3,
+      "comment": "wazuh: detected, splunk: detected, elastic: detected",
+      "enabled": true,
+      "metadata": [
+        {
+          "name": "procedure",
+          "value": "docs/lab/procedures/t1136-001-local-account.md"
+        },
+        {
+          "name": "write-up",
+          "value": "docs/incidents/t1136-001-local-account.md"
+        }
+      ],
+      "links": [
+        {
+          "label": "write-up",
+          "url": "https://github.com/Cosmos0560/soc-home-lab/blob/main/docs/incidents/t1136-001-local-account.md"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1547.001",
+      "score": 3,
+      "comment": "wazuh: detected, splunk: detected, elastic: detected",
+      "enabled": true,
+      "metadata": [
+        {
+          "name": "procedure",
+          "value": "docs/lab/procedures/t1547-001-registry-run-key.md"
+        },
+        {
+          "name": "write-up",
+          "value": "docs/incidents/t1547-001-registry-run-key.md"
+        }
+      ],
+      "links": [
+        {
+          "label": "write-up",
+          "url": "https://github.com/Cosmos0560/soc-home-lab/blob/main/docs/incidents/t1547-001-registry-run-key.md"
+        }
+      ]
+    },
+    {
+      "techniqueID": "T1685.005",
+      "score": 3,
+      "comment": "wazuh: detected, splunk: detected, elastic: detected",
+      "enabled": true,
+      "metadata": [
+        {
+          "name": "procedure",
+          "value": "docs/lab/procedures/t1685-005-clear-event-logs.md"
+        },
+        {
+          "name": "write-up",
+          "value": "docs/incidents/t1685-005-clear-event-logs.md"
+        }
+      ],
+      "links": [
+        {
+          "label": "write-up",
+          "url": "https://github.com/Cosmos0560/soc-home-lab/blob/main/docs/incidents/t1685-005-clear-event-logs.md"
+        }
+      ]
+    }
+  ],
+  "gradient": {
+    "colors": [
+      "#e8746a",
+      "#f2b56b",
+      "#f3e27a",
+      "#7fc97f"
+    ],
+    "minValue": 0,
+    "maxValue": 3
+  },
+  "legendItems": [
+    {
+      "label": "detected in 0 of 3 SIEMs",
+      "color": "#e8746a"
+    },
+    {
+      "label": "detected in 1 of 3 SIEMs",
+      "color": "#f2b56b"
+    },
+    {
+      "label": "detected in 2 of 3 SIEMs",
+      "color": "#f3e27a"
+    },
+    {
+      "label": "detected in 3 of 3 SIEMs",
+      "color": "#7fc97f"
+    }
+  ]
+}

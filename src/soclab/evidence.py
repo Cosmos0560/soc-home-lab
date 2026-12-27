@@ -24,7 +24,7 @@ from soclab.sanitize import (
 )
 
 CHECK = "evidence"
-MAX_EVIDENCE_BYTES = 8 * 1024 * 1024
+MAX_EVIDENCE_BYTES = 12 * 1024 * 1024
 
 
 def _listed(root: Path) -> dict[str, Any] | None:
@@ -73,7 +73,7 @@ def evidence_findings(root: Path, files: Iterable[str]) -> list[Finding]:
         elif not path.endswith("/run.yaml"):
             findings.append(Finding(path, 0, CHECK, "not a file type that the sanitizer writes"))
     if total > MAX_EVIDENCE_BYTES:
-        findings.append(Finding(EVIDENCE_DIR, 0, CHECK, "larger than 8 MiB in total"))
+        findings.append(Finding(EVIDENCE_DIR, 0, CHECK, "larger than 12 MiB in total"))
     return findings
 
 

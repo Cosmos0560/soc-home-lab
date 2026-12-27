@@ -455,16 +455,48 @@ technique proves nothing until it reads that too.
    everywhere: `C:\Users\` in the current directory of a process becomes `C:\REDACTED_USER_<n>\`. Seen in
    Wazuh and in Splunk. Nothing leaks, but the evidence is harder to read.
 
-## Phase 4: evidence and write-ups, part A (in progress, 2026-12-27)
+## Phase 4: evidence and write-ups, part A (done, 2026-12-27)
 
-Not a phase report: the phase is open. This part was written by the owner's advisor, not in a Claude Code
-session.
+The reports from here on were written by the owner's advisor, not in a Claude Code session.
 
-Done: PNG handling, the write-up and parity checks, `docs/evidence-handling.md`, `docs/parity.md`, the two
-code findings of the Phase 3 report, runbook 12 section 2, and the LSASS tuning of Phase 5 in the repository
-only. All 12 runs of this phase are done and sanitized: T1136.001, T1059.001, T1547.001 and T1053.005 were
-`detected` in Wazuh, Splunk and Elastic (12 of 21 cells), with four write-ups.
+```
+Built: evidence for 4 techniques x 3 SIEMs (T1136.001, T1059.001, T1547.001, T1053.005), 4 write-ups, parity matrix, PNG handling, write-up and parity checks, docs/evidence-handling.md
+Tests added: 50 (1381 -> 1431 in the full suite; PNG, write-ups, parity, field proof from technique runs, built-in groups)
+Real coverage: 99.87% (full gate on commit 7dff28d, Windows 3.13.14 and Linux; CI run 10 green)
+Known gaps: none of the 12 cells is not-detected; the limits of each rule are in the write-ups
+Deviations from PLAN.md: eight (changelog, 2026-12-27, Phase 4); (1) to (5) accepted, (6) to (8) awaiting acceptance
+```
 
-Open before the phase is reported done: the full gate on Windows and in WSL on the committed code, the
-owner's approval of the three new write-ups, runbook 11 (the export commands that were really used), and the
-five-line report.
+## Phase 5: evidence and write-ups, part B (done, 2026-12-27)
+
+```
+Built: evidence for 3 techniques x 3 SIEMs + the Defender-on run, 3 write-ups, gap summary in docs/parity.md
+Tests added: 3 (folder of the Defender-on run)
+Real coverage: see Phase 6; both phases are in one commit
+Known gaps: T1110.001 in Elastic is partial, because the threshold rule was made by hand (pySigma cannot convert the correlation to Lucene); no cell is not-detected or unsupported; missing rules: success after a burst of failures, and Defender's own detections (docs/parity.md, "Detection gaps")
+Deviations from PLAN.md: five (changelog, 2026-12-27, Phase 5), awaiting acceptance
+```
+
+| Technique | Wazuh | Splunk | Elastic |
+|---|---|---|---|
+| T1110.001 | detected | detected | partial |
+| T1003.001 | detected | detected | detected; with Defender on: prevented |
+| T1685.005 | detected | detected | detected |
+
+The tuned LSASS rule was installed in the three SIEMs before the T1003.001 runs. All 21 cells have an outcome
+from a real run, and `pipelines/unproven-fields.yaml` is empty.
+
+## Phase 6: README, Navigator layer, v1.0.0 (repository part done, 2026-12-27)
+
+```
+Built: Navigator layer with its command and drift check, README with the generated parity matrix and a checked claim table, CHANGELOG 1.0.0
+Tests added: 6, and 1 removed (navigator, README claims); the parity tests cover the README too
+Real coverage: 99.87% (Linux, Python 3.13, 1439 passed; Windows and CI: owner, before the tag)
+Known gaps: the list in docs/parity.md and the README's Limitations
+Deviations from PLAN.md: two (changelog, 2026-12-27, Phase 6), awaiting acceptance
+```
+
+`pip-audit` on the pinned dependencies: no known vulnerabilities (2026-12-27).
+
+Open, for the owner: load the layer in the ATT&CK Navigator and save the picture, read the README and the
+write-ups, push, check that CI is green, tag `v1.0.0`, create the release.

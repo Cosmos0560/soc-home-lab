@@ -12,6 +12,7 @@ import pytest
 
 from soclab import __version__, cli
 from soclab.check import CHECKS
+from soclab.readme import CLAIMS
 from tests.gitrepo import make_repo
 from tests.helpers import PROJECT_ROOT, joined
 
@@ -39,7 +40,7 @@ def clean_files() -> dict[str, str | bytes]:
         "mapping/mapping.yaml": MAPPING,
         "docs/lab/00-overview.md": overview,
         "sanitize/policy.yaml": (PROJECT_ROOT / "sanitize" / "policy.yaml").read_bytes(),
-        "README.md": "hi\n",
+        "README.md": f"{CLAIMS}\n\n| It exists | [lab](docs/lab/00-overview.md) |\n",
         **lab,
     }
 
@@ -85,13 +86,6 @@ def test_outside_a_repository_is_a_usage_error(tmp_path: Path) -> None:
     assert code == cli.EXIT_USAGE
     assert out == ""
     assert err.startswith("soclab check: `git ls-files` failed")
-
-
-@pytest.mark.parametrize("command", sorted(cli.LATER))
-def test_later_subcommands_refuse_until_their_phase(command: str) -> None:
-    code, _, err = _run(command)
-    assert code == cli.EXIT_USAGE
-    assert err == f"soclab {command}: not implemented yet ({cli.LATER[command]})\n"
 
 
 def test_usage_errors_and_version(capsys: pytest.CaptureFixture[str]) -> None:

@@ -1,0 +1,27 @@
+agent: elastic-agent
+checklist:
+  defender_lab_mode: false
+  nat_disconnected: true
+  only_this_agent_running: true
+  time_synced: true
+  ui_timezone_utc: true
+end_utc: '2026-12-27T15:02:19Z'
+failed_attempts: null
+notes: Extra run with real-time protection on. The test reported Access is denied,
+  Test-Path found no dump file, and no rule of this project gave an alert. Defender
+  logged 1116 at 15:02:02 and 1117 at 15:02:18 (defender.jsonl). The query for events.json
+  returned only the first 100 of 210 events, up to 15:02:16.966; a script then left
+  out the PowerShell script block events (4104), which hold the code of the test framework.
+  Fresh revert before this run. No screenshot was taken.
+outcome_observed: prevented
+procedure:
+  atomic_guid: 2536dee2-12fb-459a-8c37-971844fa73be
+  kind: atomic
+  runs_on: victim
+run_id: R-T1003.001-elastic-20261227T1502Z
+schema: 1
+siem: elastic
+start_utc: '2026-12-27T15:02:01Z'
+technique: T1003.001
+technique_key: t1003-001-lsass-comsvcs
+time_source: atomic-execution-log

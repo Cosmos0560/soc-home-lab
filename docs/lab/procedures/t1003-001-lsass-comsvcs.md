@@ -99,7 +99,8 @@ New-Item -ItemType Directory -Force C:\soclab\runs | Out-Null
 
 Expected: `RealTimeProtectionEnabled : True`. Then run sections 2, 3 and 4 unchanged, with
 `defender_lab_mode: false` in `run.yaml`, and export the events of the Defender Operational log for
-the window too.
+the window too. The exports go to `evidence/t1003-001-lsass-comsvcs/<siem>-defender-on/`. Result of
+2026-12-27: `prevented`; the framework printed "Access is denied" and there was no dump file.
 
 Power the victim off. The next run starts from `S20-atomic-ready` again.
 

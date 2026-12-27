@@ -147,6 +147,11 @@ A14), which has no alerts: `alerts.json` is the result of the project's committe
 or as a saved search, for the same window (PLAN.md D5). That search needs `earliest` and `latest` of the
 run too: without them it also returns the hits of earlier runs.
 
+From Phase 4 on the same search was exported on the Splunk VM with the REST endpoint
+`services/search/jobs/export` (`output_mode=json`) instead of the browser. The search then has to end with
+`| fields *`: without it the endpoint left out most fields. For the T1547.001 run both ways gave the same
+36 events with the same fields.
+
 ### Elastic
 
 The search bodies are written by a small script,

@@ -14,18 +14,14 @@ from sigma.exceptions import SigmaError
 from soclab import __version__
 from soclab.check import run_checks
 from soclab.convert import ConversionError, convert
-from soclab.parity import PARITY_PATH, ParityError, write_parity
+from soclab.navigator import LAYER_PATH, NavigatorError, write_layer
+from soclab.parity import PATHS, ParityError, write_parity
 from soclab.repo import RepositoryError
 from soclab.sanitize import SanitizeError, sanitize
 
 EXIT_OK = 0
 EXIT_FINDINGS = 1
 EXIT_USAGE = 2
-
-# Subcommands planned for later phases (PLAN.md section 4); each refuses until it exists.
-LATER = {
-    "navigator": "Phase 6",
-}
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -42,10 +38,12 @@ def _parser() -> argparse.ArgumentParser:
     clean.add_argument("source", type=Path, help="inbox/<technique-key>/<siem>")
     clean.add_argument("--out", type=Path, required=True, help="evidence/<technique-key>/<siem>")
     clean.add_argument("--root", type=Path, default=Path(), help="repository root (default: .)")
-    report = commands.add_parser("report", help="regenerate the matrix in docs/parity.md")
+    report = commands.add_parser(
+        "report", help="regenerate the matrix in docs/parity.md and README.md"
+    )
     report.add_argument("--root", type=Path, default=Path(), help="repository root (default: .)")
-    for name, phase in LATER.items():
-        commands.add_parser(name, help=f"not implemented yet ({phase})")
+    draw = commands.add_parser("navigator", help="regenerate the ATT&CK Navigator layer")
+    draw.add_argument("--root", type=Path, default=Path(), help="repository root (default: .)")
     return parser
 
 
@@ -99,7 +97,17 @@ def _report(root: Path, out: TextIO, err: TextIO) -> int:
     except ParityError as error:
         print(f"soclab report: {error}", file=err)
         return EXIT_FINDINGS
-    print(f"wrote {PARITY_PATH}", file=out)
+    print(f"wrote {' and '.join(PATHS)}", file=out)
+    return EXIT_OK
+
+
+def _navigator(root: Path, out: TextIO, err: TextIO) -> int:
+    try:
+        write_layer(root)
+    except NavigatorError as error:
+        print(f"soclab navigator: {error}", file=err)
+        return EXIT_FINDINGS
+    print(f"wrote {LAYER_PATH}", file=out)
     return EXIT_OK
 
 
@@ -120,5 +128,4 @@ def main(
         return _sanitize(args.root, args.source, args.out, stdout, stderr)
     if args.command == "report":
         return _report(args.root, stdout, stderr)
-    print(f"soclab {args.command}: not implemented yet ({LATER[args.command]})", file=stderr)
-    return EXIT_USAGE
+    return _navigator(args.root, stdout, stderr)

@@ -11,7 +11,7 @@ import pytest
 
 from soclab import cli
 from soclab.mapping import MAPPING_PATH
-from soclab.parity import BEGIN, END, PARITY_PATH, check_parity
+from soclab.parity import BEGIN, END, PARITY_PATH, README_PATH, check_parity
 from soclab.writeups import check_writeups
 from tests.helpers import PROJECT_ROOT, joined
 
@@ -29,7 +29,7 @@ def test_this_repository_passes() -> None:
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
     """The files that the two checks read, from the technique that was run first."""
-    for name in (MAPPING_PATH, PARITY_PATH, WRITEUP, f"docs/lab/procedures/{KEY}.md"):
+    for name in (MAPPING_PATH, PARITY_PATH, README_PATH, WRITEUP, f"docs/lab/procedures/{KEY}.md"):
         (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(PROJECT_ROOT / name, tmp_path / name)
     shutil.copytree(PROJECT_ROOT / "evidence" / KEY, tmp_path / "evidence" / KEY)
@@ -98,13 +98,14 @@ def report(root: Path) -> tuple[int, str]:
 def test_the_matrix_follows_the_mapping(root: Path) -> None:
     edit(root, MAPPING_PATH, "outcome: detected", "outcome: partial")
     stale = [finding.message for finding in check_parity(root)]
-    assert stale == ["out of date: run `python -m soclab report`"]
-    assert report(root) == (cli.EXIT_OK, f"wrote {PARITY_PATH}\n")
+    assert stale == ["out of date: run `python -m soclab report`"] * 2
+    assert report(root) == (cli.EXIT_OK, f"wrote {PARITY_PATH} and {README_PATH}\n")
     assert check_parity(root) == []
     text = (root / PARITY_PATH).read_text(encoding="utf-8")
     assert "21 cells: " in text
-    assert text.count("[partial](") == 1
-    assert " 1 partial" in text
+    assert text.count("[partial](../evidence/") == 2  # the changed one and T1110.001 in Elastic
+    assert " 2 partial" in text
+    assert "[partial](evidence/" in (root / README_PATH).read_text(encoding="utf-8")
     assert text.startswith("# Detection parity\n")
 
 
@@ -119,6 +120,8 @@ def test_missing_files_are_reported(root: Path) -> None:
     (root / PARITY_PATH).unlink()
     assert [item.message for item in check_parity(root)] == ["missing"]
     assert report(root) == (cli.EXIT_FINDINGS, f"soclab report: {PARITY_PATH} is missing\n")
+    (root / README_PATH).unlink()
+    assert [item.path for item in check_parity(root)] == [PARITY_PATH, README_PATH]
     (root / MAPPING_PATH).unlink()
     assert check_parity(root) == check_writeups(root) == []
     assert report(root)[0] == cli.EXIT_FINDINGS

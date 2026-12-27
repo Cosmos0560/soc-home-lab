@@ -810,6 +810,31 @@ def test_a_large_screenshot_is_refused(tmp_path: Path) -> None:
     assert refusal(root, source) == "01-alert.png: larger than 400 KiB; crop the screenshot"
 
 
+RUN_DEFENDER_ON = RUN_EXAMPLE.replace("defender_lab_mode: true", "defender_lab_mode: false")
+
+
+def test_the_defender_on_run_has_its_own_folder(tmp_path: Path) -> None:
+    root = make_root(tmp_path)
+    folder = "wazuh-defender-on"
+    source = write_inbox(root, {"events.json": "[{}]"}, siem=folder, run=RUN_DEFENDER_ON)
+    written = {item.path for item in sanitize(root, source, out_dir(root, siem=folder))}
+    base = f"evidence/_fieldcheck/{folder}"
+    assert written == {f"{base}/events.jsonl", f"{base}/run.yaml"}
+
+
+@pytest.mark.parametrize(
+    ("folder", "run"), [("wazuh", RUN_DEFENDER_ON), ("wazuh-defender-on", RUN_EXAMPLE)]
+)
+def test_the_folder_must_agree_with_the_defender_mode(
+    tmp_path: Path, folder: str, run: str
+) -> None:
+    root = make_root(tmp_path)
+    source = write_inbox(root, {"events.json": "[{}]"}, siem=folder, run=run)
+    assert "`defender_lab_mode` is false exactly in a folder" in refusal(
+        root, source, out_dir(root, siem=folder)
+    )
+
+
 def test_a_built_in_group_is_not_a_user_name() -> None:
     redactor = Redactor(load_policy(PROJECT_ROOT), None, Siem.WAZUH)
     path = joined("C:", "\\", "Users", "\\", "Public")

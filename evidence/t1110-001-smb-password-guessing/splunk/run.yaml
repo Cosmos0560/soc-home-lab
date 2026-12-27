@@ -1,0 +1,26 @@
+agent: splunk-uf
+checklist:
+  defender_lab_mode: true
+  nat_disconnected: true
+  only_this_agent_running: true
+  time_synced: true
+  ui_timezone_utc: true
+end_utc: '2026-12-27T12:33:17Z'
+failed_attempts: 20
+notes: The burst search gave one row with event_count 21 for 10.10.56.50. The first
+  of the 21 failed logons has no user name (status 0x80090308; it comes from the same
+  address about five seconds before the first guess). The password of labuser was
+  set anew in the session before the first test. The two screenshots are cut from
+  one picture.
+outcome_observed: detected
+procedure:
+  atomic_guid: null
+  kind: manual
+  runs_on: kali
+run_id: R-T1110.001-splunk-20261227T1233Z
+schema: 1
+siem: splunk
+start_utc: '2026-12-27T12:33:08Z'
+technique: T1110.001
+technique_key: t1110-001-smb-password-guessing
+time_source: kali-clock

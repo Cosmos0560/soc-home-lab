@@ -2,7 +2,8 @@
 
 netexec on Kali tries 20 generic words and then the real password of the local account `labuser`
 against the victim over SMB. The victim logs 20 failed network logons (Security 4625, logon type 3)
-and one success. This is the only manual procedure: the Windows tests of Atomic Red Team for this
+and one success. In all three runs it logged one more failure without a user name, about five seconds
+before the first guess: 21 in total. This is the only manual procedure: the Windows tests of Atomic Red Team for this
 technique run on the target itself or need Active Directory (PLAN.md D7).
 
 | | |
@@ -68,11 +69,11 @@ finds the burst is shown by the run.
 
 Runs on: Kali
 ```bash
-read -r -s -p "labuser password (not echoed): " pw; echo
-printf '%s\n' "$pw" >> ~/wordlist.txt
-unset pw
-wc -l ~/wordlist.txt
+bash -c 'cp ~/soclab/wordlist.txt ~/wordlist.txt; read -r -s -p "labuser password (not echoed): " pw; echo; printf "%s\n" "$pw" >> ~/wordlist.txt; wc -l ~/wordlist.txt'
 ```
+
+(`bash -c`, because Kali's default shell is zsh, where `read -p` means something else. The word list of the
+snapshot lies in `~/soclab/`.)
 
 Expected: `21`.
 

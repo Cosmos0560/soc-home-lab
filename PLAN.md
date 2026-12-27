@@ -564,7 +564,8 @@ Decision:
   owner's crop plus Claude's visual review (CLAUDE.md section 7), stated as a residual risk.
 - `evidence/MANIFEST.yaml`: per output file its sha256, the sha256 of the raw input it came
   from (a hash, not the content), redaction counts by type, sanitizer version.
-- Limits: at most 100 events and 256 KiB per JSONL file, 400 KiB per PNG, 8 MiB for `evidence/`.
+- Limits: at most 100 events and 256 KiB per JSONL file, 400 KiB per PNG, 12 MiB for `evidence/` (8 MiB
+  until Phase 5).
 Reason: evidence must be real (exported by the owner, transformed only by reviewed code),
 private (nothing that identifies the owner or the host), and small.
 Rejected: committing raw exports (identifiers, size); hand-trimming events (unreviewable, risks
@@ -1149,15 +1150,16 @@ Tests: brute-force specific checks (the manual threshold step is documented in t
 a conversion is `unsupported`); any new sanitizer case found in these exports (netexec output, if
 used, is never committed raw).
 Owner lab tasks (9 runs + 1 Defender-on run):
-- [ ] T1110.001: Kali powered on from `K10-ready`; append the lab password of `labuser` as the
+- [x] T1110.001: Kali powered on from `K10-ready`; append the lab password of `labuser` as the
       last line of the wordlist copy on Kali (A2, never committed); run the netexec command from
       the procedure (local-account authentication); record the number of failed attempts in
       `run.yaml`; per SIEM.
-- [ ] T1003.001: per SIEM, then once more on any one SIEM from a Defender-on state (procedure
+- [x] T1003.001: per SIEM, then once more on any one SIEM from a Defender-on state (procedure
       gives the steps); export Defender Operational events too.
-- [ ] T1685.005: per SIEM; export what the SIEM holds for the run window before and after the
+- [x] T1685.005: per SIEM; export what the SIEM holds for the run window before and after the
       clear.
-- [ ] Re-run any Phase 3-5 technique whose rule was tuned (both runs are recorded).
+- [x] Re-run any Phase 3-5 technique whose rule was tuned: none; the one tuned rule was changed before its
+      first technique run.
 Exit criteria: gate green; all 21 SIEM cells have an outcome from a real run (or `unsupported`
 with the reason); seven write-ups pass the checks; owner approved screenshots and drafts.
 Owner lab time: 5-7 h (brute force and log clearing need careful exports; tuning re-runs 1-2 h).
@@ -1431,3 +1433,18 @@ Deviations from PLAN.md: <list or "none">
   Alerts page with all four alerts. No filter for the single rule was set.
   (8) Runbook 11: the Elastic alerts were also filtered by `kibana.alert.original_time`, because the alerts of
   three runs lie in one 20-minute window.
+- 2026-12-27, Phase 5, awaiting acceptance by the owner:
+  (1) D18: the limit for `evidence/` is 12 MiB instead of 8. The 22 runs need about 10 MB; cutting them down
+  would have cost the events around the attack.
+  (2) D16, D18: the Defender-on run has its own folder, `evidence/<technique-key>/<siem>-defender-on/`, beside
+  the normal run of that SIEM. The sanitizer accepts it only with `defender_lab_mode: false`, and refuses that
+  value anywhere else.
+  (3) D12: in each SIEM batch the three tests ran in one victim session, without a revert in between.
+  (4) D18: four files of events were cut to a narrower time window, or in the Defender-on run by event ID, with
+  a script and not by a new export. The notes of these runs name the limits.
+  (5) The Defender-on run has no screenshots.
+- 2026-12-27, Phase 6, awaiting acceptance by the owner:
+  (1) D25: `navigator` in the layer is 5.3.2, because the layer format requires the field. ATT&CK version 20
+  was read from attack.mitre.org by the owner's advisor; the owner confirms it by loading the layer.
+  (2) The picture of the layer goes to `docs/images/navigator-layer.png`, not to `evidence/navigator/`: it is
+  drawn from the mapping and is not the evidence of a run.

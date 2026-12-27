@@ -40,6 +40,8 @@ MANIFEST_SCHEMA = 1
 RUN_FILE = "run.yaml"
 EVENT_SUFFIXES = (".json", ".jsonl", ".ndjson")
 MAX_EVENTS = 100
+# The extra run with Defender on (PLAN.md D16) has its own folder beside the SIEM's normal run.
+DEFENDER_ON = "-defender-on"
 SCREENSHOT = re.compile(r"\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.png")
 MAX_JSONL_BYTES = 256 * 1024
 
@@ -433,7 +435,6 @@ def _sha256(data: bytes) -> str:
 # -- the run ---------------------------------------------------------------------------------------
 @dataclass(frozen=True, slots=True)
 class _Plan:
-    key: str
     siem: Siem
     out_relative: str
     run_text: str
@@ -446,16 +447,16 @@ def _plan(root: Path, source: Path, out: Path, denylist: Denylist | None) -> _Pl
     source = source.resolve()
     if not source.is_dir():
         raise SanitizeError("the source is not a folder")
-    key, siem_name = source.parent.name, source.name
-    siem = next((s for s in Siem if s.value == siem_name), None)
+    key, folder = source.parent.name, source.name
+    siem = next((s for s in Siem if s.value == folder.removesuffix(DEFENDER_ON)), None)
     if siem is None:
         raise SanitizeError(
             "the source folder must be <technique-key>/<siem> with siem wazuh, splunk or elastic"
         )
-    expected = (root / EVIDENCE_DIR / key / siem.value).resolve()
+    expected = (root / EVIDENCE_DIR / key / folder).resolve()
     if out.resolve() != expected:
         raise SanitizeError(
-            f"--out must be {EVIDENCE_DIR}/<technique-key>/{siem.value} for this source"
+            f"--out must be {EVIDENCE_DIR}/<technique-key>/{folder} for this source"
         )
     files = sorted(path for path in source.iterdir() if path.is_file())
     if denylist is not None and any(denylist.first_term(path.name) for path in files):
@@ -489,10 +490,13 @@ def _plan(root: Path, source: Path, out: Path, denylist: Denylist | None) -> _Pl
         raise SanitizeError(f"{RUN_FILE}: " + "; ".join(error.problems)) from None
     if record.siem is not siem or record.technique_key != key:
         raise SanitizeError(f"{RUN_FILE}: `technique_key` and `siem` must match the source folder")
+    if folder.endswith(DEFENDER_ON) == dict(record.checklist)["defender_lab_mode"]:
+        raise SanitizeError(
+            f"{RUN_FILE}: `defender_lab_mode` is false exactly in a folder <siem>{DEFENDER_ON}"
+        )
     return _Plan(
-        key,
         siem,
-        f"{EVIDENCE_DIR}/{key}/{siem.value}",
+        f"{EVIDENCE_DIR}/{key}/{folder}",
         run_text,
         run_source,
         tuple(events),

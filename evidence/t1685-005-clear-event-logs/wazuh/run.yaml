@@ -1,0 +1,26 @@
+agent: wazuh-agent
+checklist:
+  defender_lab_mode: true
+  nat_disconnected: true
+  only_this_agent_running: true
+  time_synced: true
+  ui_timezone_utc: true
+end_utc: '2026-12-27T11:34:19Z'
+failed_attempts: null
+notes: 'Rule 100170 fired once, rule 100171 once and rule 100172 twice (Security,
+  then System). Wazuh stamped events up to 1.2 seconds earlier than the victim. events-before.jsonl
+  holds the Security and System events of the two minutes before the run. Deviation:
+  the three tests of this phase ran in one victim session, without a revert in between;
+  the export windows do not overlap. The two screenshots are cut from one picture.'
+outcome_observed: detected
+procedure:
+  atomic_guid: e6abb60e-26b8-41da-8aae-0c35174b0967
+  kind: atomic
+  runs_on: victim
+run_id: R-T1685.005-wazuh-20261227T1134Z
+schema: 1
+siem: wazuh
+start_utc: '2026-12-27T11:34:10Z'
+technique: T1685.005
+technique_key: t1685-005-clear-event-logs
+time_source: atomic-execution-log

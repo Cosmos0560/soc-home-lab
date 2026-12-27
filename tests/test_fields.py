@@ -75,8 +75,8 @@ def test_the_repository_list_is_exact() -> None:
     uses = list(query_uses(PROJECT_ROOT))
     assert {use.siem for use in uses} == {"splunk", "elastic"}
     assert all(use.event.isdigit() for use in uses)
-    # Only the events without a field check are open.
-    assert {use.event for use in unproven_uses(PROJECT_ROOT)} == {"10", "104"}
+    # Since the runs of Phase 5 every field is proved.
+    assert unproven_uses(PROJECT_ROOT) == set()
 
 
 def test_a_proved_field_needs_no_entry(tmp_path: Path) -> None:

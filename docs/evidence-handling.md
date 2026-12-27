@@ -33,12 +33,15 @@ A number stands for the same value everywhere in one run. The rules are in
 ## What is never changed
 
 - No event is added, removed or reordered, and no time stamp is altered. An export that is too large
-  (100 events or 256 KiB per file) is refused; the owner exports a narrower window instead.
+  (100 events or 256 KiB per file) is refused; a
+  narrower window is exported, or cut out of the export by a script that only compares times or event IDs.
+  `notes` in `run.yaml` says so.
 - The outcome is what the run showed. A rule that did not fire is reported as such.
 
 ## Screenshots
 
-Screenshots show the SIEM's own content area only. The sanitizer keeps the chunks a PNG file needs
+Screenshots show the SIEM's own content area only. `01-alert.png` and `02-query.png` can be two parts of one
+picture; `run.yaml` says so. The sanitizer keeps the chunks a PNG file needs
 for the picture and drops the rest (text, time, EXIF). A file that is not a PNG is refused.
 
 ## What stays a risk

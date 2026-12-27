@@ -121,10 +121,7 @@ history:
 
 Runs on: Kali
 ```bash
-read -r -s -p "labuser password (not echoed): " pw; echo
-printf '%s\n' "$pw" >> ~/wordlist.txt
-unset pw
-wc -l ~/wordlist.txt
+bash -c 'cp ~/soclab/wordlist.txt ~/wordlist.txt; read -r -s -p "labuser password (not echoed): " pw; echo; printf "%s\n" "$pw" >> ~/wordlist.txt; wc -l ~/wordlist.txt'
 ```
 
 Expected: `21`. The guessing run uses netexec's SMB module with local-account authentication
